@@ -8,6 +8,7 @@ import {
   Building2,
   CheckCircle2,
   ClipboardList,
+  Compass,
   HardHat,
   IndianRupee,
   LayoutDashboard,
@@ -98,7 +99,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
   const [email, setEmail] = useState('builder@nirmaan.in');
   const [password, setPassword] = useState('••••••••');
   const [builderTab, setBuilderTab] = useState<
-    'dashboard' | 'requests' | 'engineers'
+    'dashboard' | 'requests' | 'engineers' | 'architects'
   >('dashboard');
   const [healthFilter, setHealthFilter] = useState<'all' | ProjectHealthStatus>(
     'all'
@@ -115,11 +116,29 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
     }
     return BUILDER_EMPLOYEES;
   });
+  const [architects, setArchitects] = useState<BuilderEmployee[]>(() => {
+    try {
+      const raw = localStorage.getItem('nirmaanest_builder_architects_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as BuilderEmployee[];
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return BUILDER_ARCHITECTS;
+  });
   const [showAddEngineer, setShowAddEngineer] = useState(false);
   const [newEmpName, setNewEmpName] = useState('');
   const [newEmpRole, setNewEmpRole] = useState('Civil Site Engineer');
   const [newEmpExp, setNewEmpExp] = useState(5);
   const [newEmpPhone, setNewEmpPhone] = useState('');
+
+  const [showAddArchitect, setShowAddArchitect] = useState(false);
+  const [newArchName, setNewArchName] = useState('');
+  const [newArchRole, setNewArchRole] = useState('Residential Architect (B.Arch)');
+  const [newArchExp, setNewArchExp] = useState(6);
+  const [newArchPhone, setNewArchPhone] = useState('');
 
   const [selectedId, setSelectedId] = useState<string | null>(
     requests[0]?.id ?? null
@@ -136,6 +155,17 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
       // ignore
     }
   }, [employees]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'nirmaanest_builder_architects_v1',
+        JSON.stringify(architects)
+      );
+    } catch {
+      // ignore
+    }
+  }, [architects]);
 
   // Resource allocation form state (Step 04)
   const [engineerName, setEngineerName] = useState('');
@@ -273,6 +303,25 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
     setShowAddEngineer(false);
   };
 
+  const handleAddArchitect = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newArchName.trim() || !newArchPhone.trim()) return;
+    const rawName = newArchName.trim();
+    const formattedName = rawName.startsWith('Ar.') ? rawName : `Ar. ${rawName}`;
+    const created: BuilderEmployee = {
+      id: `arc-${Date.now().toString().slice(-3)}`,
+      name: formattedName,
+      role: newArchRole.trim() || 'Residential Architect (B.Arch)',
+      experienceYears: Math.max(1, newArchExp),
+      phone: newArchPhone.trim(),
+    };
+    setArchitects((prev) => [created, ...prev]);
+    setNewArchName('');
+    setNewArchPhone('');
+    setNewArchExp(6);
+    setShowAddArchitect(false);
+  };
+
   return (
     <div className="space-y-6">
       {/* Builder Dashboard Header */}
@@ -361,6 +410,21 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
             <span>Site Engineers</span>
             <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
               {employees.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setBuilderTab('architects')}
+            className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
+              builderTab === 'architects'
+                ? 'border-orange-500 text-white'
+                : 'border-transparent text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            <Compass className="h-4 w-4" />
+            <span>Architects</span>
+            <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
+              {architects.length}
             </span>
           </button>
         </nav>
@@ -801,7 +865,196 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
             </div>
           </div>
         );
-      })() : builderTab === 'engineers' ? (
+      })() : builderTab === 'architects' ? (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
+            <div>
+              <h2 className="font-display text-base font-bold text-stone-900">
+                Firm Architects Directory ({architects.length})
+              </h2>
+              <p className="text-xs text-stone-500">
+                All residential architects available for design, drawings &
+                municipal approvals
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAddArchitect((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-orange-700 transition cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Architect
+            </button>
+          </div>
+
+          {showAddArchitect && (
+            <form
+              onSubmit={handleAddArchitect}
+              className="rounded-2xl border border-orange-200 bg-orange-50/40 p-5 shadow-xs space-y-4"
+            >
+              <h3 className="font-display text-sm font-bold text-stone-900">
+                Add New Architect to Firm Panel
+              </h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                <input
+                  type="text"
+                  required
+                  value={newArchName}
+                  onChange={(e) => setNewArchName(e.target.value)}
+                  placeholder="Full Name *"
+                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-900 focus:border-orange-500 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={newArchRole}
+                  onChange={(e) => setNewArchRole(e.target.value)}
+                  placeholder="Specialization"
+                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-900 focus:border-orange-500 focus:outline-none"
+                />
+                <input
+                  type="tel"
+                  required
+                  value={newArchPhone}
+                  onChange={(e) => setNewArchPhone(e.target.value)}
+                  placeholder="Phone Number *"
+                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono-num text-xs text-stone-900 focus:border-orange-500 focus:outline-none"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  max={40}
+                  value={newArchExp}
+                  onChange={(e) => setNewArchExp(Number(e.target.value))}
+                  placeholder="Exp (yrs)"
+                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono-num text-xs text-stone-900 focus:border-orange-500 focus:outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddArchitect(false)}
+                  className="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-600 hover:bg-stone-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-bold text-white hover:bg-stone-800 cursor-pointer"
+                >
+                  Save Architect
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {architects.map((arch) => {
+              const assignedProjects = requests.filter(
+                (r) =>
+                  r.resourceAllocation?.architectName === arch.name &&
+                  r.status !== 'completed'
+              );
+              const isAssigned = assignedProjects.length > 0;
+              const cleanName = arch.name.replace(/^Ar\.\s*/i, '');
+
+              return (
+                <div
+                  key={arch.id}
+                  className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 font-display text-sm font-extrabold text-teal-800">
+                          {cleanName
+                            .split(' ')
+                            .map((p) => p[0])
+                            .join('')
+                            .slice(0, 2)
+                            .toUpperCase()}
+                        </div>
+                        <div>
+                          <h3 className="font-display text-sm font-bold text-stone-900">
+                            {arch.name}
+                          </h3>
+                          <span className="font-mono-num text-[10px] font-semibold uppercase text-stone-400">
+                            ID: {arch.id}
+                          </span>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          isAssigned
+                            ? 'bg-orange-100 text-orange-800'
+                            : 'bg-teal-100 text-teal-800'
+                        }`}
+                      >
+                        {isAssigned ? 'Assigned' : 'Available'}
+                      </span>
+                    </div>
+
+                    <div className="mt-4 space-y-2 text-xs text-stone-600">
+                      <div className="flex items-center gap-2">
+                        <Briefcase className="h-3.5 w-3.5 text-stone-400 shrink-0" />
+                        <span>
+                          {arch.role} ·{' '}
+                          <strong className="text-stone-800">
+                            {arch.experienceYears} yrs
+                          </strong>
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Phone className="h-3.5 w-3.5 text-stone-400 shrink-0" />
+                        <span className="font-mono-num font-semibold text-stone-800">
+                          {arch.phone}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Active Project Count & Leaf Green Bars */}
+                  <div className="mt-4 border-t border-stone-100 pt-3.5">
+                    <div className="flex items-center justify-between text-[11px] mb-2">
+                      <span className="font-semibold text-stone-600">
+                        Active Projects
+                      </span>
+                      <span className="font-mono-num font-bold text-stone-900">
+                        {assignedProjects.length}
+                      </span>
+                    </div>
+
+                    {isAssigned ? (
+                      <div className="flex items-center gap-1.5">
+                        {assignedProjects.map((proj) => {
+                          const totalSteps = PROJECT_LIFECYCLE_STEPS.length;
+                          const pct = Math.round(
+                            ((proj.currentStepIndex + 1) / totalSteps) * 100
+                          );
+                          return (
+                            <button
+                              key={proj.id}
+                              type="button"
+                              onClick={() => {
+                                handleSelectRequest(proj);
+                                setBuilderTab('requests');
+                              }}
+                              title={`${proj.projectSnapshot.name || proj.referenceCode} (${pct}%)`}
+                              className="h-2.5 flex-1 max-w-12 rounded-full bg-[#4E9F3D] hover:bg-[#3E8E2F] transition cursor-pointer"
+                            />
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="h-2.5 w-12 rounded-full bg-stone-100" />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : builderTab === 'engineers' ? (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
             <div>
@@ -1253,9 +1506,8 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                     })}
                   </div>
 
-                  {/* Step 04: Site Engineer & Crew Allocation */}
-                  {(selectedRequest.currentStepIndex === 3 ||
-                    selectedRequest.resourceAllocation) && (
+                  {/* Step 04: Site Engineer & Crew Allocation (shown only on Step 4) */}
+                  {selectedRequest.currentStepIndex === 3 && (
                     <div className="mb-5 rounded-2xl border border-orange-200 bg-orange-50/40 p-4 space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -1346,7 +1598,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                             value={architectName}
                             onChange={(e) => {
                               const selectedArch = e.target.value;
-                              const arch = BUILDER_ARCHITECTS.find(
+                              const arch = architects.find(
                                 (item) => item.name === selectedArch
                               );
                               setArchitectName(selectedArch);
@@ -1357,7 +1609,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                             className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-900 focus:border-orange-500 focus:outline-none cursor-pointer"
                           >
                             <option value="">-- Select Architect --</option>
-                            {BUILDER_ARCHITECTS.map((arch) => (
+                            {architects.map((arch) => (
                               <option key={arch.id} value={arch.name}>
                                 {arch.name} — {arch.role} ({arch.experienceYears}y)
                               </option>

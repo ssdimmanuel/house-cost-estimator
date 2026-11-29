@@ -84,9 +84,27 @@ function loadInitialRequests(): ProjectRequest[] {
         const seedMap = new Map(seeds.map((s) => [s.id, s]));
         const hydrated = parsed.map((p) => {
           const seed = seedMap.get(p.id);
+          const mergedAlloc =
+            p.resourceAllocation || seed?.resourceAllocation
+              ? {
+                  ...(seed?.resourceAllocation ?? {
+                    siteEngineerName: '',
+                    allocatedMaterials: [],
+                    updatedAt: p.createdAt,
+                  }),
+                  ...(p.resourceAllocation ?? {}),
+                  architectName:
+                    p.resourceAllocation?.architectName ??
+                    seed?.resourceAllocation?.architectName,
+                  architectPhone:
+                    p.resourceAllocation?.architectPhone ??
+                    seed?.resourceAllocation?.architectPhone,
+                }
+              : undefined;
           return {
             ...p,
             projectHealth: p.projectHealth ?? seed?.projectHealth ?? 'active',
+            resourceAllocation: mergedAlloc,
           };
         });
         const existingIds = new Set(hydrated.map((p) => p.id));
