@@ -18,6 +18,8 @@ import {
 } from './data/projectLifecycle';
 import {
   CustomerDetails,
+  PaymentRequestRecord,
+  PaymentRequestStatus,
   ProjectConfig,
   ProjectHealthStatus,
   ProjectRequest,
@@ -101,10 +103,31 @@ function loadInitialRequests(): ProjectRequest[] {
                     seed?.resourceAllocation?.architectPhone,
                 }
               : undefined;
+          const existingPayments = (p.paymentRequests ?? []).map((pr) => {
+            const rawStatus = String(pr.status);
+            const normalizedStatus: PaymentRequestStatus =
+              rawStatus === 'paid' || rawStatus === 'completed'
+                ? 'completed'
+                : rawStatus === 'withdrawn'
+                  ? 'withdrawn'
+                  : 'pending';
+            return {
+              ...pr,
+              status: normalizedStatus,
+              paidAt:
+                normalizedStatus === 'completed'
+                  ? pr.paidAt ?? pr.sentAt
+                  : undefined,
+            };
+          });
           return {
             ...p,
             projectHealth: p.projectHealth ?? seed?.projectHealth ?? 'active',
             resourceAllocation: mergedAlloc,
+            paymentRequests:
+              existingPayments.length > 0
+                ? existingPayments
+                : (seed?.paymentRequests ?? []),
           };
         });
         const existingIds = new Set(hydrated.map((p) => p.id));
@@ -131,7 +154,9 @@ export const App: React.FC = () => {
   );
   const [isInitiateModalOpen, setIsInitiateModalOpen] = useState(false);
   const [builderLoggedIn, setBuilderLoggedIn] = useState(false);
-  const [builderName, setBuilderName] = useState('Nirmaan Constructions');
+  const [builderName, setBuilderName] = useState(
+    'CS Builders and Home Developers'
+  );
 
   useEffect(() => {
     try {
@@ -293,6 +318,57 @@ export const App: React.FC = () => {
     );
   };
 
+  const handleSendPaymentRequest = (
+    id: string,
+    paymentReq: Omit<PaymentRequestRecord, 'id' | 'sentAt' | 'status'>
+  ) => {
+    const newPayment: PaymentRequestRecord = {
+      ...paymentReq,
+      id: `pay-${Date.now()}`,
+      sentAt: new Date().toISOString(),
+      status: 'pending',
+    };
+    setRequests((prev) =>
+      prev.map((r) =>
+        r.id === id
+          ? {
+              ...r,
+              paymentRequests: [newPayment, ...(r.paymentRequests ?? [])],
+            }
+          : r
+      )
+    );
+  };
+
+  const handleUpdatePaymentStatus = (
+    requestId: string,
+    paymentId: string,
+    nextStatus: PaymentRequestStatus
+  ) => {
+    const nowIso = new Date().toISOString();
+    setRequests((prev) =>
+      prev.map((r) =>
+        r.id === requestId
+          ? {
+              ...r,
+              paymentRequests: (r.paymentRequests ?? []).map((p) =>
+                p.id === paymentId
+                  ? {
+                      ...p,
+                      status: nextStatus,
+                      paidAt:
+                        nextStatus === 'completed'
+                          ? p.paidAt ?? nowIso
+                          : undefined,
+                    }
+                  : p
+              ),
+            }
+          : r
+      )
+    );
+  };
+
   return (
     <div className="min-h-screen bg-[#F8F7F4] blueprint-dots text-stone-900">
       <Header
@@ -326,6 +402,8 @@ export const App: React.FC = () => {
             onUpdateStep={handleUpdateStep}
             onUpdateHealth={handleUpdateHealth}
             onSaveResourceAllocation={handleSaveResourceAllocation}
+            onSendPaymentRequest={handleSendPaymentRequest}
+            onUpdatePaymentStatus={handleUpdatePaymentStatus}
             onBackToCustomer={() => setMode('customer')}
           />
         ) : (

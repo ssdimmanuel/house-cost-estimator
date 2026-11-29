@@ -108,10 +108,24 @@ export type ProjectRequestStatus =
 
 export interface CustomerDetails {
   fullName: string;
+  email?: string;
   phone: string;
   siteAddress: string;
   preferredStart: string;
   notes: string;
+}
+
+export type PaymentRequestStatus = 'pending' | 'completed' | 'withdrawn';
+
+export interface PaymentRequestRecord {
+  id: string;
+  amount: number;
+  email: string;
+  reason: string;
+  note?: string;
+  sentAt: string;
+  paidAt?: string;
+  status: PaymentRequestStatus;
 }
 
 export interface StepDateRecord {
@@ -156,6 +170,7 @@ export interface ProjectRequest {
   stepDates?: Record<number, StepDateRecord>;
   stepRatings?: Record<number, StepRating>;
   resourceAllocation?: ResourceAllocationData;
+  paymentRequests?: PaymentRequestRecord[];
   customer: CustomerDetails;
   projectSnapshot: ProjectConfig;
   estimateSnapshot: CalculationResult;

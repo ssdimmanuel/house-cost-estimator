@@ -478,6 +478,7 @@ function buildSeedProject(opts: {
     builderNote: opts.builderNote,
     customer: {
       fullName: opts.customerName,
+      email: `${opts.customerName.toLowerCase().replace(/[^a-z0-9]+/g, '.')}@gmail.com`,
       phone: opts.customerPhone,
       siteAddress: opts.siteAddress,
       preferredStart: 'Immediately',
@@ -506,6 +507,80 @@ function buildSeedProject(opts: {
     };
   }
   draftRequest.stepDates = stepDates;
+
+  // Populate realistic customer payment history for this project
+  const custEmail = draftRequest.customer.email ?? '';
+  const grand = estimateSnapshot.grandTotal;
+  const seedPayments: NonNullable<ProjectRequest['paymentRequests']> = [];
+
+  if (opts.stepIndex >= 3) {
+    const advSent = addDays(createdDate, 8);
+    const advPaid = addDays(createdDate, 10);
+    seedPayments.push({
+      id: `${opts.id}-pay-1`,
+      amount: Math.round(grand * 0.1),
+      email: custEmail,
+      reason: 'Booking & Mobilization Advance',
+      sentAt: advSent.toISOString(),
+      paidAt: advPaid.toISOString(),
+      status: 'completed',
+    });
+  }
+
+  if (opts.stepIndex >= 5) {
+    const fndSent = addDays(createdDate, 28);
+    const fndPaid = addDays(createdDate, 31);
+    seedPayments.push({
+      id: `${opts.id}-pay-2`,
+      amount: Math.round(grand * 0.2),
+      email: custEmail,
+      reason: 'Foundation & Plinth Stage Milestone',
+      sentAt: fndSent.toISOString(),
+      paidAt: fndPaid.toISOString(),
+      status: 'completed',
+    });
+  }
+
+  if (opts.stepIndex >= 6) {
+    const slabSent = addDays(createdDate, 102);
+    const slabPaid = addDays(createdDate, 106);
+    seedPayments.push({
+      id: `${opts.id}-pay-3`,
+      amount: Math.round(grand * 0.24),
+      email: custEmail,
+      reason: 'Structure & Roof Slab Casting Milestone',
+      sentAt: slabSent.toISOString(),
+      paidAt: slabPaid.toISOString(),
+      status: 'completed',
+    });
+  }
+
+  // Add a realistic pending or withdrawn payment on selected projects
+  if (opts.id === 'demo-req-2' || opts.id === 'demo-req-4') {
+    seedPayments.unshift({
+      id: `${opts.id}-pay-pending`,
+      amount: Math.round(grand * 0.16),
+      email: custEmail,
+      reason:
+        opts.id === 'demo-req-2'
+          ? 'Structure & Roof Slab Casting Milestone'
+          : 'Foundation & Plinth Stage Milestone',
+      sentAt: addDays(new Date(), -3).toISOString(),
+      status: 'pending',
+    });
+  } else if (opts.id === 'demo-req-6') {
+    seedPayments.unshift({
+      id: `${opts.id}-pay-withdrawn`,
+      amount: Math.round(grand * 0.15),
+      email: custEmail,
+      reason: 'Flooring, Doors & Windows Milestone',
+      note: 'Revised after customer paused tile selection',
+      sentAt: addDays(new Date(), -6).toISOString(),
+      status: 'withdrawn',
+    });
+  }
+
+  draftRequest.paymentRequests = seedPayments;
 
   return draftRequest;
 }

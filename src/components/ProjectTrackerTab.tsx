@@ -162,6 +162,55 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
         </div>
       </div>
 
+      {/* Pending Payment Requests from Builder (if any) */}
+      {request.paymentRequests && request.paymentRequests.length > 0 && (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 shadow-xs">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h2 className="font-display text-sm font-bold text-stone-900 flex items-center gap-2">
+              <Bell className="h-4 w-4 text-orange-600" />
+              Payment Requests from Builder ({request.paymentRequests.length})
+            </h2>
+          </div>
+          <div className="space-y-2.5">
+            {request.paymentRequests.map((pr) => (
+              <div
+                key={pr.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-white px-4 py-3 text-xs"
+              >
+                <div>
+                  <div className="font-bold text-stone-900">{pr.reason}</div>
+                  <div className="text-[11px] text-stone-500">
+                    Sent to {pr.email} on{' '}
+                    {new Date(pr.sentAt).toLocaleDateString('en-IN')}
+                    {pr.note ? ` · ${pr.note}` : ''}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span className="font-mono-num text-sm font-extrabold text-stone-900">
+                    {formatINR(pr.amount)}
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                      pr.status === 'completed'
+                        ? 'bg-green-100 text-green-800'
+                        : pr.status === 'withdrawn'
+                          ? 'bg-stone-200 text-stone-600'
+                          : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {pr.status === 'completed'
+                      ? 'Completed'
+                      : pr.status === 'withdrawn'
+                        ? 'Withdrawn'
+                        : 'Pending'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Horizontal Stepper Card */}
       <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-5">

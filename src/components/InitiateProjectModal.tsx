@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, MapPin, Phone, Send, User, X } from 'lucide-react';
+import { CheckCircle2, Mail, MapPin, Phone, Send, User, X } from 'lucide-react';
 import { CalculationResult, CustomerDetails, ProjectConfig } from '../types';
 import {
   formatINR,
@@ -24,6 +24,7 @@ export const InitiateProjectModal: React.FC<InitiateProjectModalProps> = ({
   onSubmit,
 }) => {
   const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [siteAddress, setSiteAddress] = useState(project.locationNote || '');
   const [preferredStart, setPreferredStart] = useState('Within 1–2 Months');
@@ -39,8 +40,12 @@ export const InitiateProjectModal: React.FC<InitiateProjectModalProps> = ({
       return;
     }
     setError(null);
+    const derivedEmail =
+      email.trim() ||
+      `${fullName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '.')}@gmail.com`;
     onSubmit({
       fullName: fullName.trim(),
+      email: derivedEmail,
       phone: phone.trim(),
       siteAddress: siteAddress.trim(),
       preferredStart,
@@ -127,6 +132,20 @@ export const InitiateProjectModal: React.FC<InitiateProjectModalProps> = ({
                 className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-stone-700">
+              <Mail className="h-3.5 w-3.5 text-stone-400" />
+              Email Address
+            </label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="e.g., rahul.sharma@gmail.com"
+              className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
+            />
           </div>
 
           <div>

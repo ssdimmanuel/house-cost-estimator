@@ -204,3 +204,59 @@ export function exportEstimateToCSV(
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+export interface PaymentExportRow {
+  projectName: string;
+  referenceCode: string;
+  customerName: string;
+  email: string;
+  reason: string;
+  amount: number;
+  status: string;
+  initiatedOn: string;
+  doneOn: string;
+}
+
+export function exportPaymentsToExcel(rows: PaymentExportRow[]): void {
+  const header = [
+    'Project',
+    'Reference Code',
+    'Customer Name',
+    'Customer Email',
+    'Payment Reason',
+    'Request Amount (INR)',
+    'Payment Status',
+    'Payment Initiated On',
+    'Payment Done On',
+  ];
+
+  const dataRows = rows.map((r) => [
+    r.projectName,
+    r.referenceCode,
+    r.customerName,
+    r.email,
+    r.reason,
+    String(Math.round(r.amount)),
+    r.status.toUpperCase(),
+    r.initiatedOn,
+    r.doneOn,
+  ]);
+
+  const csvBody = [header, ...dataRows]
+    .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+    .join('\n');
+
+  // Prefix UTF-8 BOM so Microsoft Excel opens cleanly with full formatting
+  const blob = new Blob(['\uFEFF' + csvBody], {
+    type: 'text/csv;charset=utf-8;',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const today = new Date().toISOString().slice(0, 10);
+  link.href = url;
+  link.download = `cs-builders-payments-${today}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
