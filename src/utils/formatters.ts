@@ -39,9 +39,10 @@ export function exportEstimateToCSV(
   project: ProjectConfig,
   result: CalculationResult
 ): void {
-  const tierLabel =
-    QUALITY_TIERS.find((t) => t.id === project.qualityTier)?.label ??
-    project.qualityTier;
+  const tierLabel = project.useCustomRatePerSqFt
+    ? `Custom Contractor Rate (Rs. ${formatNumberIN(Math.round(project.customRatePerSqFt))}/sq. ft.)`
+    : (QUALITY_TIERS.find((t) => t.id === project.qualityTier)?.label ??
+      project.qualityTier);
   const cityLabel =
     CITY_TIERS.find((c) => c.id === project.cityTier)?.label ??
     project.cityTier;
@@ -147,6 +148,17 @@ export function exportEstimateToCSV(
     `${formatINRCompact(result.grandTotal * 0.95)} - ${formatINRCompact(result.grandTotal * 1.05)}`,
     '',
   ]);
+
+  rows.push([]);
+  rows.push(['STAGE-WISE PAYMENT PLAN', 'Work Included', 'Share (%)', 'Estimated Amount (INR)']);
+  for (const s of result.stages) {
+    rows.push([
+      `Stage ${s.stageNumber}: ${s.name}`,
+      s.milestones[0] ?? '',
+      `${s.percentage}%`,
+      String(Math.round(s.cost)),
+    ]);
+  }
 
   rows.push([]);
   rows.push(['APPROX. KEY MATERIALS NEEDED', 'Quantity', 'Unit']);

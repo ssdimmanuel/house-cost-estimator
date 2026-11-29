@@ -37,6 +37,8 @@ export interface ProjectConfig {
   parkingArea: number; // sq. ft. (calculated at 60% of standard rate)
   qualityTier: QualityTierId;
   cityTier: CityTierId;
+  useCustomRatePerSqFt: boolean;
+  customRatePerSqFt: number;
   customRates: Record<string, number>; // BOQ item id -> custom unit rate
   addOns: AddOnsConfig;
   updatedAt: string;
@@ -95,6 +97,68 @@ export interface StageCashflowItem {
   cost: number;
   cumulativeCost: number;
   milestones: string[];
+}
+
+export type ProjectRequestStatus =
+  | 'initiated'
+  | 'reviewing'
+  | 'agreement'
+  | 'in_progress'
+  | 'completed';
+
+export interface CustomerDetails {
+  fullName: string;
+  phone: string;
+  siteAddress: string;
+  preferredStart: string;
+  notes: string;
+}
+
+export interface StepDateRecord {
+  startDate: string; // ISO date string
+  endDate?: string; // ISO date string (set when step is completed)
+}
+
+export interface StepRating {
+  stars: number; // 1 to 5
+  comment?: string;
+  ratedAt: string;
+}
+
+export interface AllocatedMaterial {
+  itemId: string;
+  name: string;
+  unit: string;
+  quantity: number;
+}
+
+export interface ResourceAllocationData {
+  siteEngineerName: string;
+  siteEngineerPhone?: string;
+  architectName?: string;
+  architectPhone?: string;
+  workersCount?: number;
+  allocatedMaterials: AllocatedMaterial[];
+  updatedAt: string;
+}
+
+export type ProjectHealthStatus = 'active' | 'delayed' | 'hold';
+
+export interface ProjectRequest {
+  id: string;
+  referenceCode: string;
+  createdAt: string;
+  status: ProjectRequestStatus;
+  projectHealth?: ProjectHealthStatus;
+  currentStepIndex: number; // 0 = Project Initiated ... 8 = Handover Completed
+  builderRead: boolean;
+  builderNote: string;
+  stepDates?: Record<number, StepDateRecord>;
+  stepRatings?: Record<number, StepRating>;
+  resourceAllocation?: ResourceAllocationData;
+  customer: CustomerDetails;
+  projectSnapshot: ProjectConfig;
+  estimateSnapshot: CalculationResult;
 }
 
 export interface CalculationResult {

@@ -17,9 +17,10 @@ export const PrintSummary: React.FC<PrintSummaryProps> = ({
   project,
   result,
 }) => {
-  const tierLabel =
-    QUALITY_TIERS.find((t) => t.id === project.qualityTier)?.label ??
-    project.qualityTier;
+  const tierLabel = project.useCustomRatePerSqFt
+    ? `Custom Rate (₹${formatNumberIN(Math.round(project.customRatePerSqFt))}/sq.ft.)`
+    : (QUALITY_TIERS.find((t) => t.id === project.qualityTier)?.label ??
+      project.qualityTier);
   const cityLabel =
     CITY_TIERS.find((c) => c.id === project.cityTier)?.label ??
     project.cityTier;
@@ -237,7 +238,38 @@ export const PrintSummary: React.FC<PrintSummaryProps> = ({
 
       {/* Key Materials */}
       <h2 className="mt-6 mb-2 font-display text-sm font-bold uppercase tracking-wider text-stone-700">
-        3. Approximate Key Materials Needed
+        3. Stage-wise Payment Plan
+      </h2>
+      <table className="w-full border-collapse text-xs">
+        <thead>
+          <tr className="border-b border-stone-400 bg-stone-100 text-left">
+            <th className="py-1.5 px-2">Stage</th>
+            <th className="py-1.5 px-2">Work Included</th>
+            <th className="py-1.5 px-2 text-right">Share</th>
+            <th className="py-1.5 px-2 text-right">Est. Amount</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-stone-200">
+          {result.stages.map((s) => (
+            <tr key={s.id}>
+              <td className="py-1.5 px-2 font-medium">
+                {s.stageNumber}. {s.name}
+              </td>
+              <td className="py-1.5 px-2 text-stone-600">{s.milestones[0]}</td>
+              <td className="py-1.5 px-2 text-right font-mono-num">
+                {s.percentage}%
+              </td>
+              <td className="py-1.5 px-2 text-right font-mono-num font-semibold">
+                {formatINR(s.cost)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {/* Key Materials */}
+      <h2 className="mt-6 mb-2 font-display text-sm font-bold uppercase tracking-wider text-stone-700">
+        4. Approximate Key Materials Needed
       </h2>
       <div className="grid grid-cols-4 gap-3 text-xs">
         <div className="rounded-lg border border-stone-200 p-3">

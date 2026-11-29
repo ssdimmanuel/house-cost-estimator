@@ -1,0 +1,644 @@
+import {
+  CalculationResult,
+  ProjectConfig,
+  ProjectHealthStatus,
+  ProjectRequest,
+  ProjectRequestStatus,
+  StepDateRecord,
+} from '../types';
+import { calculateEstimate } from '../utils/calculator';
+import { createDefaultProject } from './estimationData';
+
+export interface LifecycleStep {
+  index: number;
+  id: string;
+  title: string;
+  shortStatus: string;
+  description: string;
+  mappedStatus: ProjectRequestStatus;
+  stageIds?: string[]; // links to CalculationResult.stages for approximate payment display
+}
+
+export const PROJECT_LIFECYCLE_STEPS: LifecycleStep[] = [
+  {
+    index: 0,
+    id: 'initiated',
+    title: 'Project Initiated',
+    shortStatus: 'Initiated',
+    description:
+      'You reviewed your home budget plan and submitted your project request. Your builder has been notified.',
+    mappedStatus: 'initiated',
+  },
+  {
+    index: 1,
+    id: 'builder_review',
+    title: 'Builder Review & Site Visit',
+    shortStatus: 'Under Review',
+    description:
+      'Builder reviews your requirements, contacts you, and visits your plot for measurement & soil check.',
+    mappedStatus: 'reviewing',
+  },
+  {
+    index: 2,
+    id: 'agreement',
+    title: 'Final Quote & Agreement',
+    shortStatus: 'Agreement',
+    description:
+      'Finalize floor plan, brand specifications, exact quotation, and sign the construction agreement.',
+    mappedStatus: 'agreement',
+  },
+  {
+    index: 3,
+    id: 'resource_allocation',
+    title: 'Resource Allocation',
+    shortStatus: 'Mobilizing',
+    description:
+      'Builder assigns a dedicated site engineer and construction crew to mobilize work on the plot.',
+    mappedStatus: 'in_progress',
+  },
+  {
+    index: 4,
+    id: 'foundation_plinth',
+    title: 'Foundation & Plinth',
+    shortStatus: 'In Progress',
+    description:
+      'Site excavation, foundation footings, plinth beam, anti-termite treatment & ground base.',
+    mappedStatus: 'in_progress',
+    stageIds: ['foundation', 'plinth'],
+  },
+  {
+    index: 5,
+    id: 'structure_roof',
+    title: 'Structure & Roof Slabs',
+    shortStatus: 'In Progress',
+    description:
+      'RCC pillars, beams, staircase, and casting of all floor roof slabs.',
+    mappedStatus: 'in_progress',
+    stageIds: ['superstructure'],
+  },
+  {
+    index: 6,
+    id: 'walls_plastering',
+    title: 'Walls & Plastering',
+    shortStatus: 'In Progress',
+    description:
+      'Brick/block walls, door/window frames, concealed plumbing & electrical pipes, and smooth plastering.',
+    mappedStatus: 'in_progress',
+    stageIds: ['masonry'],
+  },
+  {
+    index: 7,
+    id: 'flooring_doors',
+    title: 'Flooring, Doors & Windows',
+    shortStatus: 'In Progress',
+    description:
+      'Waterproofing, floor & bathroom tiles, granite kitchen counter, windows, grills & railings.',
+    mappedStatus: 'in_progress',
+    stageIds: ['flooring_joinery'],
+  },
+  {
+    index: 8,
+    id: 'handover',
+    title: 'Painting, Fittings & Key Handover',
+    shortStatus: 'Completed',
+    description:
+      'Interior & exterior painting, bathroom/electrical fixtures, deep cleaning & keys handed over!',
+    mappedStatus: 'completed',
+    stageIds: ['mep_handover'],
+  },
+];
+
+export function getStepEstimatedCost(
+  step: LifecycleStep,
+  estimate: CalculationResult
+): number | null {
+  if (!step.stageIds || step.stageIds.length === 0) return null;
+  const total = estimate.stages
+    .filter((s) => step.stageIds?.includes(s.id))
+    .reduce((sum, s) => sum + s.cost, 0);
+  return total > 0 ? total : null;
+}
+
+export function getStatusLabel(status: ProjectRequestStatus): string {
+  switch (status) {
+    case 'initiated':
+      return 'Initiated';
+    case 'reviewing':
+      return 'Builder Reviewing';
+    case 'agreement':
+      return 'Agreement Stage';
+    case 'in_progress':
+      return 'Construction In Progress';
+    case 'completed':
+      return 'Completed';
+  }
+}
+
+function addDays(base: Date, days: number): Date {
+  const next = new Date(base);
+  next.setDate(next.getDate() + Math.round(days));
+  return next;
+}
+
+export function formatShortDate(isoOrDate: string | Date): string {
+  const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+// Realistic duration in days for each lifecycle step based on the home's estimated build timeline
+export function getRealisticStepDurationDays(
+  request: ProjectRequest,
+  stepIndex: number
+): number {
+  if (stepIndex === 0) return 2; // Project initiation & handoff
+  if (stepIndex === 1) return 5; // Builder review & site visit
+  if (stepIndex === 2) return 10; // Final quote, drawings & agreement
+  if (stepIndex === 3) return 7; // Resource allocation: men, materials & site setup
+
+  const step = PROJECT_LIFECYCLE_STEPS[stepIndex];
+  if (!step?.stageIds || step.stageIds.length === 0) return 30;
+
+  const totalMonths = request.estimateSnapshot.stages
+    .filter((s) => step.stageIds?.includes(s.id))
+    .reduce((sum, s) => sum + s.durationMonths, 0);
+
+  return Math.max(15, Math.round(totalMonths * 30));
+}
+
+export function getRealisticStepWindow(
+  request: ProjectRequest,
+  stepIndex: number
+): { startDate: Date; endDate: Date; durationDays: number } {
+  let cursor = new Date(request.createdAt);
+  for (let i = 0; i < stepIndex; i++) {
+    cursor = addDays(cursor, getRealisticStepDurationDays(request, i));
+  }
+  const durationDays = getRealisticStepDurationDays(request, stepIndex);
+  const startDate = cursor;
+  const endDate = addDays(cursor, durationDays);
+  return { startDate, endDate, durationDays };
+}
+
+export function getStepDisplayDates(
+  request: ProjectRequest,
+  stepIndex: number
+): {
+  startDateLabel: string;
+  endDateLabel: string;
+  durationDays: number;
+  isCompleted: boolean;
+  isEstimatedStart: boolean;
+  isEstimatedEnd: boolean;
+} {
+  const totalSteps = PROJECT_LIFECYCLE_STEPS.length;
+  const isCompleted =
+    stepIndex < request.currentStepIndex ||
+    (stepIndex === totalSteps - 1 && request.status === 'completed');
+  const isCurrent =
+    stepIndex === request.currentStepIndex && request.status !== 'completed';
+
+  const realistic = getRealisticStepWindow(request, stepIndex);
+  const saved = request.stepDates?.[stepIndex];
+
+  if (isCompleted) {
+    // Use saved dates only if they span a realistic duration; otherwise use the chained realistic window
+    const savedStart = saved?.startDate ? new Date(saved.startDate) : null;
+    const savedEnd = saved?.endDate ? new Date(saved.endDate) : null;
+    const savedDiffDays =
+      savedStart && savedEnd
+        ? Math.round(
+            (savedEnd.getTime() - savedStart.getTime()) / (1000 * 60 * 60 * 24)
+          )
+        : 0;
+
+    if (savedStart && savedEnd && savedDiffDays >= 2) {
+      return {
+        startDateLabel: formatShortDate(savedStart),
+        endDateLabel: formatShortDate(savedEnd),
+        durationDays: savedDiffDays,
+        isCompleted: true,
+        isEstimatedStart: false,
+        isEstimatedEnd: false,
+      };
+    }
+
+    return {
+      startDateLabel: formatShortDate(realistic.startDate),
+      endDateLabel: formatShortDate(realistic.endDate),
+      durationDays: realistic.durationDays,
+      isCompleted: true,
+      isEstimatedStart: false,
+      isEstimatedEnd: false,
+    };
+  }
+
+  if (isCurrent) {
+    return {
+      startDateLabel: formatShortDate(realistic.startDate),
+      endDateLabel: formatShortDate(realistic.endDate),
+      durationDays: realistic.durationDays,
+      isCompleted: false,
+      isEstimatedStart: false,
+      isEstimatedEnd: true,
+    };
+  }
+
+  // Upcoming step -> show projected realistic start & end dates
+  return {
+    startDateLabel: formatShortDate(realistic.startDate),
+    endDateLabel: formatShortDate(realistic.endDate),
+    durationDays: realistic.durationDays,
+    isCompleted: false,
+    isEstimatedStart: true,
+    isEstimatedEnd: true,
+  };
+}
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  unit: string;
+  availableStock: number;
+  defaultAllocateQty: number;
+  category: 'Structural' | 'Masonry' | 'Site Setup' | 'MEP';
+}
+
+export const BUILDER_INVENTORY: InventoryItem[] = [
+  {
+    id: 'inv-cement',
+    name: 'UltraTech OPC 53 Cement',
+    unit: 'Bags',
+    availableStock: 1200,
+    defaultAllocateQty: 250,
+    category: 'Structural',
+  },
+  {
+    id: 'inv-steel',
+    name: 'TMT Fe550D Steel Bars',
+    unit: 'kg',
+    availableStock: 18000,
+    defaultAllocateQty: 2500,
+    category: 'Structural',
+  },
+  {
+    id: 'inv-sand',
+    name: 'River Sand / M-Sand',
+    unit: 'cft',
+    availableStock: 6500,
+    defaultAllocateQty: 1200,
+    category: 'Structural',
+  },
+  {
+    id: 'inv-aggregate',
+    name: '20mm Crushed Aggregate',
+    unit: 'cft',
+    availableStock: 4800,
+    defaultAllocateQty: 900,
+    category: 'Structural',
+  },
+  {
+    id: 'inv-bricks',
+    name: 'Red Bricks / AAC Blocks',
+    unit: 'Nos',
+    availableStock: 35000,
+    defaultAllocateQty: 6000,
+    category: 'Masonry',
+  },
+  {
+    id: 'inv-waterproofing',
+    name: 'Waterproofing Compound',
+    unit: 'Litres',
+    availableStock: 450,
+    defaultAllocateQty: 60,
+    category: 'Site Setup',
+  },
+  {
+    id: 'inv-shuttering',
+    name: 'Shuttering Plywood & Steel Props',
+    unit: 'Sets',
+    availableStock: 120,
+    defaultAllocateQty: 25,
+    category: 'Site Setup',
+  },
+  {
+    id: 'inv-plumbing',
+    name: 'CPVC / UPVC Plumbing Pipes',
+    unit: 'Lengths',
+    availableStock: 600,
+    defaultAllocateQty: 80,
+    category: 'MEP',
+  },
+  {
+    id: 'inv-electrical',
+    name: 'FRLS Copper Electrical Wire',
+    unit: 'Coils',
+    availableStock: 250,
+    defaultAllocateQty: 30,
+    category: 'MEP',
+  },
+];
+
+export interface BuilderEmployee {
+  id: string;
+  name: string;
+  role: string;
+  experienceYears: number;
+  phone: string;
+}
+
+export const BUILDER_EMPLOYEES: BuilderEmployee[] = [
+  {
+    id: 'emp-101',
+    name: 'Suresh Kumar',
+    role: 'Senior Site Engineer (B.E. Civil)',
+    experienceYears: 11,
+    phone: '+91 98450 22341',
+  },
+  {
+    id: 'emp-102',
+    name: 'Ananya Deshmukh',
+    role: 'Project Engineer (Structural)',
+    experienceYears: 8,
+    phone: '+91 98801 44512',
+  },
+  {
+    id: 'emp-103',
+    name: 'Karthik Reddy',
+    role: 'Site Supervisor & Execution Lead',
+    experienceYears: 9,
+    phone: '+91 97412 88903',
+  },
+  {
+    id: 'emp-104',
+    name: 'Mohammed Irfan',
+    role: 'Civil Site Engineer (Turnkey)',
+    experienceYears: 6,
+    phone: '+91 99002 61745',
+  },
+  {
+    id: 'emp-105',
+    name: 'Priya Nair',
+    role: 'Quality & Finishing Engineer',
+    experienceYears: 7,
+    phone: '+91 98456 30918',
+  },
+  {
+    id: 'emp-106',
+    name: 'Ramesh Gowda',
+    role: 'Lead Mason & Site Coordinator',
+    experienceYears: 14,
+    phone: '+91 96114 77290',
+  },
+];
+
+export const BUILDER_ARCHITECTS: BuilderEmployee[] = [
+  {
+    id: 'arc-201',
+    name: 'Ar. Meenakshi Iyer',
+    role: 'Principal Architect (B.Arch · Vastu)',
+    experienceYears: 12,
+    phone: '+91 98452 70114',
+  },
+  {
+    id: 'arc-202',
+    name: 'Ar. Siddharth Verma',
+    role: 'Senior Residential Architect',
+    experienceYears: 9,
+    phone: '+91 98804 51290',
+  },
+  {
+    id: 'arc-203',
+    name: 'Ar. Kavya Shetty',
+    role: 'Modern & Duplex Design Specialist',
+    experienceYears: 7,
+    phone: '+91 97409 38821',
+  },
+  {
+    id: 'arc-204',
+    name: 'Ar. Rohan Deshpande',
+    role: 'Structural & Municipal Approval Lead',
+    experienceYears: 10,
+    phone: '+91 99008 64312',
+  },
+];
+
+function buildSeedProject(opts: {
+  id: string;
+  refCode: string;
+  projectName: string;
+  customerName: string;
+  customerPhone: string;
+  siteAddress: string;
+  daysAgo: number;
+  stepIndex: number;
+  builtUpPerFloor: number;
+  floors: number;
+  parkingArea: number;
+  qualityTier: ProjectConfig['qualityTier'];
+  cityTier: ProjectConfig['cityTier'];
+  engineerIndex: number;
+  workersCount: number;
+  projectHealth?: ProjectHealthStatus;
+  builderNote: string;
+}): ProjectRequest {
+  const base = createDefaultProject();
+  const projectSnapshot: ProjectConfig = {
+    ...base,
+    id: opts.id,
+    name: opts.projectName,
+    locationNote: opts.siteAddress,
+    builtUpAreaPerFloor: opts.builtUpPerFloor,
+    floors: opts.floors,
+    parkingArea: opts.parkingArea,
+    qualityTier: opts.qualityTier,
+    cityTier: opts.cityTier,
+  };
+  const estimateSnapshot = calculateEstimate(projectSnapshot);
+  const createdDate = new Date();
+  createdDate.setDate(createdDate.getDate() - opts.daysAgo);
+  const createdAt = createdDate.toISOString();
+
+  const emp = BUILDER_EMPLOYEES[opts.engineerIndex] ?? BUILDER_EMPLOYEES[0];
+  const arch =
+    BUILDER_ARCHITECTS[opts.engineerIndex % BUILDER_ARCHITECTS.length];
+
+  const draftRequest: ProjectRequest = {
+    id: opts.id,
+    referenceCode: opts.refCode,
+    createdAt,
+    status: PROJECT_LIFECYCLE_STEPS[opts.stepIndex].mappedStatus,
+    projectHealth: opts.projectHealth ?? 'active',
+    currentStepIndex: opts.stepIndex,
+    builderRead: true,
+    builderNote: opts.builderNote,
+    customer: {
+      fullName: opts.customerName,
+      phone: opts.customerPhone,
+      siteAddress: opts.siteAddress,
+      preferredStart: 'Immediately',
+      notes: 'Turnkey construction with regular milestone updates.',
+    },
+    projectSnapshot,
+    estimateSnapshot,
+    resourceAllocation: {
+      siteEngineerName: emp.name,
+      siteEngineerPhone: emp.phone,
+      architectName: arch.name,
+      architectPhone: arch.phone,
+      workersCount: opts.workersCount,
+      allocatedMaterials: [],
+      updatedAt: createdAt,
+    },
+  };
+
+  // Populate realistic chained stepDates up to current step
+  const stepDates: Record<number, StepDateRecord> = {};
+  for (let i = 0; i <= opts.stepIndex; i++) {
+    const win = getRealisticStepWindow(draftRequest, i);
+    stepDates[i] = {
+      startDate: win.startDate.toISOString(),
+      ...(i < opts.stepIndex ? { endDate: win.endDate.toISOString() } : {}),
+    };
+  }
+  draftRequest.stepDates = stepDates;
+
+  return draftRequest;
+}
+
+export function createSeedBuilderProjects(): ProjectRequest[] {
+  return [
+    buildSeedProject({
+      id: 'demo-req-1',
+      refCode: 'PRJ-2026-4102',
+      projectName: 'Greenview Villa (G+1)',
+      customerName: 'Vikram Menon',
+      customerPhone: '+91 98451 33410',
+      siteAddress: 'Whitefield, Bengaluru',
+      daysAgo: 175,
+      stepIndex: 6, // Walls & Plastering
+      builtUpPerFloor: 1350,
+      floors: 2,
+      parkingArea: 350,
+      qualityTier: 'premium',
+      cityTier: 'tier1',
+      engineerIndex: 0, // Suresh Kumar
+      workersCount: 16,
+      builderNote: 'Internal smooth plastering completed on Ground Floor; 1st Floor in progress.',
+    }),
+    buildSeedProject({
+      id: 'demo-req-2',
+      refCode: 'PRJ-2026-4189',
+      projectName: 'Lakshmi Nivas (G+1)',
+      customerName: 'Srinivas Rao',
+      customerPhone: '+91 98490 71204',
+      siteAddress: 'Gachibowli, Hyderabad',
+      daysAgo: 85,
+      stepIndex: 5, // Structure & Roof Slabs
+      builtUpPerFloor: 1100,
+      floors: 2,
+      parkingArea: 250,
+      qualityTier: 'standard',
+      cityTier: 'tier1',
+      engineerIndex: 1, // Ananya Deshmukh
+      workersCount: 14,
+      builderNote: 'Ground floor roof slab cured; 1st floor column reinforcement underway.',
+    }),
+    buildSeedProject({
+      id: 'demo-req-3',
+      refCode: 'PRJ-2026-4215',
+      projectName: 'Palm Grove Duplex',
+      customerName: 'Deepak Nair',
+      customerPhone: '+91 98952 44019',
+      siteAddress: 'Edappally, Kochi',
+      daysAgo: 230,
+      stepIndex: 7, // Flooring, Doors & Windows
+      builtUpPerFloor: 1250,
+      floors: 2,
+      parkingArea: 300,
+      qualityTier: 'premium',
+      cityTier: 'tier2',
+      engineerIndex: 2, // Karthik Reddy
+      workersCount: 12,
+      builderNote: 'Vitrified flooring completed; UPVC windows & granite kitchen counter scheduled.',
+    }),
+    buildSeedProject({
+      id: 'demo-req-4',
+      refCode: 'PRJ-2026-4290',
+      projectName: 'Shanti Nilayam (G+0)',
+      customerName: 'Kavitha Sharma',
+      customerPhone: '+91 99012 55873',
+      siteAddress: 'Vijayanagar, Mysuru',
+      daysAgo: 20,
+      stepIndex: 4, // Foundation & Plinth
+      builtUpPerFloor: 1150,
+      floors: 1,
+      parkingArea: 200,
+      qualityTier: 'basic',
+      cityTier: 'tier2',
+      engineerIndex: 3, // Mohammed Irfan
+      workersCount: 10,
+      builderNote: 'Footing excavation done; PCC bed & isolated footings poured.',
+    }),
+    buildSeedProject({
+      id: 'demo-req-5',
+      refCode: 'PRJ-2026-4318',
+      projectName: 'Sunrise Residency (G+2)',
+      customerName: 'Nikhil Kulkarni',
+      customerPhone: '+91 98220 67192',
+      siteAddress: 'Baner, Pune',
+      daysAgo: 120,
+      stepIndex: 5, // Structure & Roof Slabs
+      builtUpPerFloor: 1000,
+      floors: 3,
+      parkingArea: 400,
+      qualityTier: 'standard',
+      cityTier: 'tier1',
+      engineerIndex: 4, // Priya Nair
+      workersCount: 18,
+      projectHealth: 'delayed',
+      builderNote: 'Roof concreting delayed by 5 days due to heavy rains; resuming this week.',
+    }),
+    buildSeedProject({
+      id: 'demo-req-6',
+      refCode: 'PRJ-2026-4355',
+      projectName: 'Banyan Courtyard Home',
+      customerName: 'Arvind Subramanian',
+      customerPhone: '+91 98422 19830',
+      siteAddress: 'RS Puram, Coimbatore',
+      daysAgo: 155,
+      stepIndex: 6, // Walls & Plastering
+      builtUpPerFloor: 950,
+      floors: 2,
+      parkingArea: 250,
+      qualityTier: 'standard',
+      cityTier: 'tier2',
+      engineerIndex: 5, // Ramesh Gowda
+      workersCount: 12,
+      projectHealth: 'hold',
+      builderNote: 'Temporarily on hold awaiting customer confirmation on window & tile brands.',
+    }),
+    buildSeedProject({
+      id: 'demo-req-7',
+      refCode: 'PRJ-2026-4391',
+      projectName: 'Oakwood Terrace Home',
+      customerName: 'Meera Joshi',
+      customerPhone: '+91 98455 82911',
+      siteAddress: 'HSR Layout, Bengaluru',
+      daysAgo: 14,
+      stepIndex: 3, // Resource Allocation
+      builtUpPerFloor: 1200,
+      floors: 2,
+      parkingArea: 250,
+      qualityTier: 'premium',
+      cityTier: 'tier1',
+      engineerIndex: 1, // Ananya Deshmukh (2nd active project -> shows 2 bars!)
+      workersCount: 12,
+      builderNote: 'Site engineer & crew assigned; initial cement and steel delivered to plot.',
+    }),
+  ];
+}

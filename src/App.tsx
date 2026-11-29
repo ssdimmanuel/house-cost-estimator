@@ -1,13 +1,29 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { BuilderPortal } from './components/BuilderPortal';
 import { EstimatorTab } from './components/EstimatorTab';
-import { Header } from './components/Header';
+import { AppMode, AppTab, Header } from './components/Header';
+import { InitiateProjectModal } from './components/InitiateProjectModal';
+import { PaymentPlanTab } from './components/PaymentPlanTab';
 import { PrintSummary } from './components/PrintSummary';
+import { ProjectTrackerTab } from './components/ProjectTrackerTab';
 import { createDefaultProject } from './data/estimationData';
-import { ProjectConfig } from './types';
+import {
+  createSeedBuilderProjects,
+  getRealisticStepWindow,
+  PROJECT_LIFECYCLE_STEPS,
+} from './data/projectLifecycle';
+import {
+  CustomerDetails,
+  ProjectConfig,
+  ProjectHealthStatus,
+  ProjectRequest,
+  ResourceAllocationData,
+} from './types';
 import { calculateEstimate } from './utils/calculator';
 import { exportEstimateToCSV } from './utils/formatters';
 
 const STORAGE_ACTIVE_KEY = 'nirmaanest_active_project_v1';
+const STORAGE_REQUESTS_KEY = 'nirmaanest_project_requests_v1';
 
 function loadInitialActive(): ProjectConfig {
   const defaults = createDefaultProject();
@@ -30,8 +46,46 @@ function loadInitialActive(): ProjectConfig {
   return defaults;
 }
 
+function loadInitialRequests(): ProjectRequest[] {
+  const seeds = createSeedBuilderProjects();
+  try {
+    const raw = localStorage.getItem(STORAGE_REQUESTS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as ProjectRequest[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const seedMap = new Map(seeds.map((s) => [s.id, s]));
+        const hydrated = parsed.map((p) => {
+          const seed = seedMap.get(p.id);
+          return {
+            ...p,
+            projectHealth: p.projectHealth ?? seed?.projectHealth ?? 'active',
+          };
+        });
+        const existingIds = new Set(hydrated.map((p) => p.id));
+        const missingSeeds = seeds.filter((s) => !existingIds.has(s.id));
+        return [...hydrated, ...missingSeeds];
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return seeds;
+}
+
 export const App: React.FC = () => {
+  const [mode, setMode] = useState<AppMode>('customer');
+  const [activeTab, setActiveTab] = useState<AppTab>('estimator');
   const [project, setProject] = useState<ProjectConfig>(loadInitialActive);
+  const [requests, setRequests] =
+    useState<ProjectRequest[]>(loadInitialRequests);
+  const [activeRequestId, setActiveRequestId] = useState<string | null>(
+    () =>
+      loadInitialRequests().find((r) => !r.id.startsWith('demo-req-'))?.id ??
+      null
+  );
+  const [isInitiateModalOpen, setIsInitiateModalOpen] = useState(false);
+  const [builderLoggedIn, setBuilderLoggedIn] = useState(false);
+  const [builderName, setBuilderName] = useState('Nirmaan Constructions');
 
   useEffect(() => {
     try {
@@ -41,7 +95,22 @@ export const App: React.FC = () => {
     }
   }, [project]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_REQUESTS_KEY, JSON.stringify(requests));
+    } catch {
+      // ignore
+    }
+  }, [requests]);
+
   const result = useMemo(() => calculateEstimate(project), [project]);
+
+  const customerRequests = requests.filter((r) => !r.id.startsWith('demo-req-'));
+  const activeRequest =
+    customerRequests.find((r) => r.id === activeRequestId) ??
+    customerRequests[0] ??
+    null;
+  const unreadRequestsCount = requests.filter((r) => !r.builderRead).length;
 
   const handleReset = () => {
     setProject(createDefaultProject());
@@ -55,6 +124,129 @@ export const App: React.FC = () => {
     exportEstimateToCSV(project, result);
   };
 
+  const handleInitiateSubmit = (customer: CustomerDetails) => {
+    const randomNum = Math.floor(1000 + Math.random() * 9000);
+    const nowIso = new Date().toISOString();
+    const newRequest: ProjectRequest = {
+      id: `req-${Date.now()}`,
+      referenceCode: `PRJ-${new Date().getFullYear()}-${randomNum}`,
+      createdAt: nowIso,
+      status: 'initiated',
+      currentStepIndex: 0,
+      builderRead: false,
+      builderNote: '',
+      stepDates: {
+        0: { startDate: nowIso },
+      },
+      customer,
+      projectSnapshot: { ...project, addOns: { ...project.addOns } },
+      estimateSnapshot: result,
+    };
+    setRequests((prev) => [newRequest, ...prev]);
+    setActiveRequestId(newRequest.id);
+    setIsInitiateModalOpen(false);
+    setActiveTab('tracker');
+  };
+
+  const handleMarkRequestRead = (id: string) => {
+    setRequests((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, builderRead: true } : r))
+    );
+  };
+
+  const handleUpdateStep = (
+    id: string,
+    nextStepIndex: number,
+    note?: string
+  ) => {
+    const lastIndex = PROJECT_LIFECYCLE_STEPS.length - 1;
+    const clamped = Math.max(0, Math.min(lastIndex, nextStepIndex));
+    const mappedStatus = PROJECT_LIFECYCLE_STEPS[clamped].mappedStatus;
+
+    setRequests((prev) =>
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        const nextDates = { ...(r.stepDates ?? {}) };
+
+        for (let i = 0; i <= lastIndex; i++) {
+          const win = getRealisticStepWindow(r, i);
+          if (i < clamped) {
+            nextDates[i] = {
+              startDate: win.startDate.toISOString(),
+              endDate: win.endDate.toISOString(),
+            };
+          } else if (i === clamped) {
+            nextDates[i] = {
+              startDate: win.startDate.toISOString(),
+              ...(clamped === lastIndex
+                ? { endDate: win.endDate.toISOString() }
+                : {}),
+            };
+          } else {
+            delete nextDates[i];
+          }
+        }
+
+        return {
+          ...r,
+          builderRead: true,
+          currentStepIndex: clamped,
+          status: mappedStatus,
+          stepDates: nextDates,
+          builderNote: note !== undefined ? note : r.builderNote,
+        };
+      })
+    );
+  };
+
+  const handleRateStep = (
+    id: string,
+    stepIndex: number,
+    stars: number,
+    comment?: string
+  ) => {
+    setRequests((prev) =>
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        const prevRating = r.stepRatings?.[stepIndex];
+        return {
+          ...r,
+          stepRatings: {
+            ...(r.stepRatings ?? {}),
+            [stepIndex]: {
+              stars,
+              comment: comment !== undefined ? comment : prevRating?.comment,
+              ratedAt: new Date().toISOString(),
+            },
+          },
+        };
+      })
+    );
+  };
+
+  const handleSaveResourceAllocation = (
+    id: string,
+    allocation: ResourceAllocationData
+  ) => {
+    setRequests((prev) =>
+      prev.map((r) =>
+        r.id === id
+          ? {
+              ...r,
+              builderRead: true,
+              resourceAllocation: allocation,
+            }
+          : r
+      )
+    );
+  };
+
+  const handleUpdateHealth = (id: string, projectHealth: ProjectHealthStatus) => {
+    setRequests((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, projectHealth } : r))
+    );
+  };
+
   return (
     <div className="min-h-screen bg-[#F8F7F4] blueprint-dots text-stone-900">
       <Header
@@ -62,20 +254,74 @@ export const App: React.FC = () => {
         onProjectNameChange={(name) =>
           setProject((prev) => ({ ...prev, name }))
         }
+        mode={mode}
+        onModeChange={setMode}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        hasActiveRequest={Boolean(activeRequest)}
+        unreadRequestsCount={unreadRequestsCount}
         onDownloadPDF={handleDownloadPDF}
         onDownloadCSV={handleDownloadCSV}
         onReset={handleReset}
       />
 
       <main className="no-print mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
-        <EstimatorTab
-          project={project}
-          result={result}
-          onChange={setProject}
-          onDownloadPDF={handleDownloadPDF}
-          onDownloadCSV={handleDownloadCSV}
-        />
+        {mode === 'builder' ? (
+          <BuilderPortal
+            isLoggedIn={builderLoggedIn}
+            builderName={builderName}
+            requests={requests}
+            onLogin={(name) => {
+              setBuilderName(name);
+              setBuilderLoggedIn(true);
+            }}
+            onLogout={() => setBuilderLoggedIn(false)}
+            onMarkRead={handleMarkRequestRead}
+            onUpdateStep={handleUpdateStep}
+            onUpdateHealth={handleUpdateHealth}
+            onSaveResourceAllocation={handleSaveResourceAllocation}
+            onBackToCustomer={() => setMode('customer')}
+          />
+        ) : (
+          <>
+            {activeTab === 'estimator' && (
+              <EstimatorTab
+                project={project}
+                result={result}
+                onChange={setProject}
+                onDownloadPDF={handleDownloadPDF}
+                onDownloadCSV={handleDownloadCSV}
+                onInitiateProject={() => setIsInitiateModalOpen(true)}
+              />
+            )}
+            {activeTab === 'payment-plan' && (
+              <PaymentPlanTab
+                result={result}
+                onBackToEstimator={() => setActiveTab('estimator')}
+                onInitiateProject={() => setIsInitiateModalOpen(true)}
+              />
+            )}
+            {activeTab === 'tracker' && activeRequest && (
+              <ProjectTrackerTab
+                request={activeRequest}
+                onRateStep={(stepIndex, stars, comment) =>
+                  handleRateStep(activeRequest.id, stepIndex, stars, comment)
+                }
+                onBackToEstimator={() => setActiveTab('estimator')}
+                onSwitchToBuilder={() => setMode('builder')}
+              />
+            )}
+          </>
+        )}
       </main>
+
+      <InitiateProjectModal
+        isOpen={isInitiateModalOpen}
+        project={project}
+        result={result}
+        onClose={() => setIsInitiateModalOpen(false)}
+        onSubmit={handleInitiateSubmit}
+      />
 
       <PrintSummary project={project} result={result} />
     </div>

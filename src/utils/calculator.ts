@@ -27,7 +27,7 @@ export function calculateEstimate(project: ProjectConfig): CalculationResult {
   // Parking/stilt area typically costs ~60% of enclosed habitable built-up area
   const effectiveArea = totalBuiltUpArea + parkingArea * 0.6;
 
-  const boqItems: CalculatedBOQItem[] = BOQ_TEMPLATE_ITEMS.map((tpl) => {
+  const rawBoqItems: CalculatedBOQItem[] = BOQ_TEMPLATE_ITEMS.map((tpl) => {
     const extraFloorBonus =
       tpl.floorSteelBonus && floors > 1 ? tpl.floorSteelBonus * (floors - 1) : 0;
     const qtyPerSqFt = Number((tpl.qtyPerSqFt + extraFloorBonus).toFixed(2));
@@ -57,6 +57,29 @@ export function calculateEstimate(project: ProjectConfig): CalculationResult {
       description: tpl.description,
     };
   });
+
+  const rawConstructionCost = rawBoqItems.reduce(
+    (sum, item) => sum + item.totalCost,
+    0
+  );
+
+  const isCustomSqFtActive =
+    Boolean(project.useCustomRatePerSqFt) &&
+    Number(project.customRatePerSqFt) > 0;
+
+  const scaleFactor =
+    isCustomSqFtActive && rawConstructionCost > 0
+      ? (effectiveArea * project.customRatePerSqFt) / rawConstructionCost
+      : 1;
+
+  const boqItems: CalculatedBOQItem[] =
+    scaleFactor === 1
+      ? rawBoqItems
+      : rawBoqItems.map((item) => ({
+          ...item,
+          appliedRate: item.appliedRate * scaleFactor,
+          totalCost: item.totalCost * scaleFactor,
+        }));
 
   const categoryTotals: Record<BOQCategory, number> = {
     civil: 0,

@@ -336,6 +336,8 @@ export function createDefaultProject(): ProjectConfig {
     parkingArea: 250,
     qualityTier: 'standard',
     cityTier: 'tier2',
+    useCustomRatePerSqFt: false,
+    customRatePerSqFt: 2050,
     customRates: {},
     addOns: {
       compoundWallEnabled: true,

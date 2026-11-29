@@ -38,6 +38,7 @@ interface EstimatorTabProps {
   onChange: (updater: (prev: ProjectConfig) => ProjectConfig) => void;
   onDownloadPDF: () => void;
   onDownloadCSV: () => void;
+  onInitiateProject: () => void;
 }
 
 const QUICK_PLOT_PRESETS = [
@@ -66,6 +67,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
   onChange,
   onDownloadPDF,
   onDownloadCSV,
+  onInitiateProject,
 }) => {
   const pieData = (Object.keys(CATEGORY_META) as BOQCategory[]).map((cat) => ({
     name: CATEGORY_META[cat].label,
@@ -450,9 +452,15 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div
+              className={`grid grid-cols-1 gap-3 sm:grid-cols-2 transition-opacity ${
+                project.useCustomRatePerSqFt ? 'opacity-50' : ''
+              }`}
+            >
               {QUALITY_TIERS.map((tier) => {
-                const selected = project.qualityTier === tier.id;
+                const selected =
+                  !project.useCustomRatePerSqFt &&
+                  project.qualityTier === tier.id;
                 const isPopular = tier.id === 'standard';
                 return (
                   <button
@@ -462,6 +470,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                       onChange((p) => ({
                         ...p,
                         qualityTier: tier.id,
+                        useCustomRatePerSqFt: false,
                         customRates: {},
                       }))
                     }
@@ -513,14 +522,20 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
             </div>
 
             {/* Where are you building? */}
-            <div className="mt-6 pt-5 border-t border-stone-100">
+            <div
+              className={`mt-6 pt-5 border-t border-stone-100 transition-opacity ${
+                project.useCustomRatePerSqFt ? 'opacity-50' : ''
+              }`}
+            >
               <label className="flex items-center gap-1.5 text-sm font-semibold text-stone-800 mb-3">
                 <MapPin className="h-4 w-4 text-orange-600" />
                 Where are you building?
               </label>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 {CITY_TIERS.map((city) => {
-                  const selected = project.cityTier === city.id;
+                  const selected =
+                    !project.useCustomRatePerSqFt &&
+                    project.cityTier === city.id;
                   return (
                     <button
                       key={city.id}
@@ -529,6 +544,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                         onChange((p) => ({
                           ...p,
                           cityTier: city.id,
+                          useCustomRatePerSqFt: false,
                           customRates: {},
                         }))
                       }
@@ -557,6 +573,133 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                   );
                 })}
               </div>
+            </div>
+
+            {/* Custom Contractor Rate Override */}
+            <div
+              className={`mt-6 rounded-xl border p-4 transition ${
+                project.useCustomRatePerSqFt
+                  ? 'border-orange-400 bg-orange-50/50 ring-2 ring-orange-500/15'
+                  : 'border-stone-200/90 bg-stone-50/60'
+              }`}
+            >
+              <label className="flex items-start justify-between gap-3 cursor-pointer">
+                <div className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(project.useCustomRatePerSqFt)}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      onChange((p) => ({
+                        ...p,
+                        useCustomRatePerSqFt: checked,
+                        customRatePerSqFt: checked
+                          ? p.customRatePerSqFt > 0
+                            ? p.customRatePerSqFt
+                            : Math.round(result.effectiveRatePerSqFt)
+                          : p.customRatePerSqFt,
+                      }));
+                    }}
+                    className="mt-0.5 h-4 w-4 rounded accent-orange-600"
+                  />
+                  <div>
+                    <div className="text-sm font-bold text-stone-900">
+                      Have your own contractor quote?
+                    </div>
+                    <div className="text-xs text-stone-500">
+                      Enter your local builder’s per sq. ft. rate directly
+                      instead of using the preset packages above
+                    </div>
+                  </div>
+                </div>
+                {project.useCustomRatePerSqFt && (
+                  <span className="shrink-0 rounded-full bg-orange-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                    Active
+                  </span>
+                )}
+              </label>
+
+              {project.useCustomRatePerSqFt && (
+                <div className="mt-4 space-y-3 border-t border-orange-200/70 pt-4">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="relative flex-1 min-w-[160px]">
+                      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono-num text-sm font-bold text-stone-500">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        min={500}
+                        max={15000}
+                        step={50}
+                        value={project.customRatePerSqFt}
+                        onChange={(e) =>
+                          onChange((p) => ({
+                            ...p,
+                            customRatePerSqFt: Math.max(
+                              0,
+                              Number(e.target.value)
+                            ),
+                          }))
+                        }
+                        aria-label="Custom contractor rate per sq. ft."
+                        className="w-full rounded-xl border border-orange-300 bg-white py-2.5 pl-8 pr-16 font-mono-num text-base font-bold text-stone-900 focus:border-orange-500 focus:outline-none"
+                      />
+                      <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-400">
+                        / sq. ft.
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {[1800, 2000, 2200, 2500, 3000].map((rate) => (
+                        <button
+                          key={rate}
+                          type="button"
+                          onClick={() =>
+                            onChange((p) => ({
+                              ...p,
+                              customRatePerSqFt: rate,
+                            }))
+                          }
+                          className={`rounded-lg px-2.5 py-1.5 font-mono-num text-xs font-semibold transition cursor-pointer ${
+                            project.customRatePerSqFt === rate
+                              ? 'bg-orange-600 text-white'
+                              : 'border border-stone-200 bg-white text-stone-700 hover:border-orange-300'
+                          }`}
+                        >
+                          ₹{formatNumberIN(rate)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <input
+                    type="range"
+                    min={1200}
+                    max={4500}
+                    step={50}
+                    value={Math.min(
+                      4500,
+                      Math.max(1200, project.customRatePerSqFt || 1200)
+                    )}
+                    onChange={(e) =>
+                      onChange((p) => ({
+                        ...p,
+                        customRatePerSqFt: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-orange-600 cursor-pointer"
+                  />
+
+                  <p className="text-[11px] text-stone-600">
+                    Your budget, cost breakdown, PDF, and CSV are now calculated
+                    using{' '}
+                    <strong className="font-mono-num text-stone-900">
+                      ₹{formatNumberIN(project.customRatePerSqFt)}/sq. ft.
+                    </strong>{' '}
+                    (Click any quality package above to switch back to presets.)
+                  </p>
+                </div>
+              )}
             </div>
           </section>
 
@@ -968,7 +1111,9 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
               <div className="mt-5 grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
                 <div>
                   <div className="text-[11px] text-stone-400">
-                    Approx. Cost / sq. ft.
+                    {project.useCustomRatePerSqFt
+                      ? 'Your Custom Rate / sq. ft.'
+                      : 'Approx. Cost / sq. ft.'}
                   </div>
                   <div className="font-mono-num text-base font-bold text-white">
                     ₹{formatNumberIN(Math.round(result.effectiveRatePerSqFt))}
@@ -1005,24 +1150,34 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                 </div>
               </div>
 
-              {/* Download Actions */}
-              <div className="mt-5 grid grid-cols-2 gap-2.5 pt-4 border-t border-white/10">
+              {/* Primary Initiate Project CTA + Downloads */}
+              <div className="mt-5 space-y-2.5 pt-4 border-t border-white/10">
                 <button
                   type="button"
-                  onClick={onDownloadPDF}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-orange-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-orange-500 transition cursor-pointer"
+                  onClick={onInitiateProject}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-teal-500 px-4 py-3 text-sm font-extrabold text-stone-950 shadow-sm hover:bg-teal-400 transition cursor-pointer"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  Download PDF
+                  <Sparkles className="h-4 w-4" />
+                  Initiate Project & Notify Builder
                 </button>
-                <button
-                  type="button"
-                  onClick={onDownloadCSV}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3 py-2.5 text-xs font-semibold text-white hover:bg-white/15 transition cursor-pointer"
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-teal-300" />
-                  Download CSV
-                </button>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={onDownloadPDF}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15 transition cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5 text-orange-300" />
+                    Download PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onDownloadCSV}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15 transition cursor-pointer"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-teal-300" />
+                    Download CSV
+                  </button>
+                </div>
               </div>
             </div>
 
