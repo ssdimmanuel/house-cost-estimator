@@ -32,6 +32,11 @@ import {
 interface ProjectTrackerTabProps {
   request: ProjectRequest;
   onRateStep: (stepIndex: number, stars: number, comment?: string) => void;
+  onConfirmPayment: (
+    paymentId: string,
+    paymentMethod: string,
+    paymentReference: string
+  ) => void;
   onBackToEstimator: () => void;
   onSwitchToBuilder: () => void;
 }
@@ -41,8 +46,8 @@ const RATING_LABELS = ['', 'Poor', 'Fair', 'Good', 'Very Good', 'Excellent'];
 export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
   request,
   onRateStep,
+  onConfirmPayment,
   onBackToEstimator,
-  onSwitchToBuilder,
 }) => {
   const { customer, projectSnapshot, estimateSnapshot, currentStepIndex } =
     request;
@@ -54,6 +59,11 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
   const [hoveredStar, setHoveredStar] = useState<number>(0);
   const [editingComment, setEditingComment] = useState<boolean>(false);
   const [commentDraft, setCommentDraft] = useState<string>('');
+  const [confirmingPaymentId, setConfirmingPaymentId] = useState<string | null>(
+    null
+  );
+  const [payMethod, setPayMethod] = useState<string>('UPI');
+  const [payRefNo, setPayRefNo] = useState<string>('');
 
   // Keep selected step synced if builder advances project
   useEffect(() => {
@@ -123,7 +133,8 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
           <div className="flex items-center gap-2.5">
             <Bell className="h-4 w-4 shrink-0 text-amber-300" />
             <span>
-              <strong>Builder Notified:</strong> Your request was sent on{' '}
+              <strong>Builder Notified:</strong> Your request was sent to Space
+              Designers and Constructions Pvt Limited on{' '}
               {new Date(request.createdAt).toLocaleString('en-IN', {
                 dateStyle: 'medium',
                 timeStyle: 'short',
@@ -131,13 +142,6 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
               .
             </span>
           </div>
-          <button
-            type="button"
-            onClick={onSwitchToBuilder}
-            className="shrink-0 rounded-lg bg-white/15 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/25 transition cursor-pointer"
-          >
-            Open Builder Portal →
-          </button>
         </div>
 
         {/* Overall Progress Bar */}
@@ -162,51 +166,194 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
         </div>
       </div>
 
-      {/* Pending Payment Requests from Builder (if any) */}
+      {/* Payment Requests from Builder (Customer can pay via banking app & confirm here) */}
       {request.paymentRequests && request.paymentRequests.length > 0 && (
         <section className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 shadow-xs">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <h2 className="font-display text-sm font-bold text-stone-900 flex items-center gap-2">
-              <Bell className="h-4 w-4 text-amber-600" />
-              Payment Requests from Builder ({request.paymentRequests.length})
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 className="font-display text-sm font-bold text-stone-900 flex items-center gap-2">
+                <Bell className="h-4 w-4 text-amber-600" />
+                Payment Requests from Space Designers ({request.paymentRequests.length})
+              </h2>
+              <p className="mt-0.5 text-[11px] text-stone-600">
+                Transfer via your banking app / UPI and mark the payment as made
+                below so the builder is notified.
+              </p>
+            </div>
           </div>
-          <div className="space-y-2.5">
-            {request.paymentRequests.map((pr) => (
-              <div
-                key={pr.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-white px-4 py-3 text-xs"
-              >
-                <div>
-                  <div className="font-bold text-stone-900">{pr.reason}</div>
-                  <div className="text-[11px] text-stone-500">
-                    Sent to {pr.email} on{' '}
-                    {new Date(pr.sentAt).toLocaleDateString('en-IN')}
-                    {pr.note ? ` · ${pr.note}` : ''}
+
+          <div className="space-y-3">
+            {request.paymentRequests.map((pr) => {
+              const isConfirming = confirmingPaymentId === pr.id;
+              return (
+                <div
+                  key={pr.id}
+                  className="rounded-xl border border-amber-200/80 bg-white p-4 text-xs space-y-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="font-bold text-stone-900 text-sm">
+                        {pr.reason}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-stone-500">
+                        Requested on{' '}
+                        {new Date(pr.sentAt).toLocaleDateString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                        {pr.note ? ` · ${pr.note}` : ''}
+                      </div>
+                      {pr.status === 'completed' && (
+                        <div className="mt-1 text-[11px] text-teal-800 font-medium">
+                          Paid on{' '}
+                          {pr.paidAt
+                            ? new Date(pr.paidAt).toLocaleDateString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })
+                            : 'Today'}
+                          {pr.paymentMethod ? ` via ${pr.paymentMethod}` : ''}
+                          {pr.paymentReference
+                            ? ` · Ref: ${pr.paymentReference}`
+                            : ''}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <span className="font-mono-num text-base font-extrabold text-stone-900">
+                        {formatINR(pr.amount)}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          pr.status === 'completed'
+                            ? 'bg-green-100 text-green-800'
+                            : pr.status === 'withdrawn'
+                              ? 'bg-stone-200 text-stone-600'
+                              : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {pr.status === 'completed'
+                          ? 'Completed'
+                          : pr.status === 'withdrawn'
+                            ? 'Withdrawn'
+                            : 'Pending'}
+                      </span>
+                    </div>
                   </div>
+
+                  {/* Bank / UPI Transfer Info & Confirm Button for Pending Payments */}
+                  {pr.status === 'pending' && (
+                    <div className="border-t border-stone-100 pt-3 space-y-3">
+                      <div className="rounded-lg bg-stone-50 border border-stone-200/80 px-3.5 py-2.5 text-[11px] text-stone-600">
+                        <div className="font-bold text-stone-800 mb-0.5">
+                          Builder Bank / UPI Details (Transfer using your
+                          banking app):
+                        </div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono-num">
+                          <span>
+                            UPI:{' '}
+                            <strong className="text-stone-900">
+                              spacedesigners@hdfcbank
+                            </strong>
+                          </span>
+                          <span>
+                            A/C:{' '}
+                            <strong className="text-stone-900">
+                              50200048192011
+                            </strong>
+                          </span>
+                          <span>
+                            IFSC:{' '}
+                            <strong className="text-stone-900">
+                              HDFC0001245
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+
+                      {!isConfirming ? (
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmingPaymentId(pr.id);
+                              setPayMethod('UPI');
+                              setPayRefNo('');
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#065F46] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#064E3B] transition cursor-pointer"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            I Have Made This Payment
+                          </button>
+                        </div>
+                      ) : (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            onConfirmPayment(pr.id, payMethod, payRefNo);
+                            setConfirmingPaymentId(null);
+                            setPayRefNo('');
+                          }}
+                          className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3"
+                        >
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1 block text-[11px] font-semibold text-stone-700">
+                                Payment Mode
+                              </label>
+                              <select
+                                value={payMethod}
+                                onChange={(e) => setPayMethod(e.target.value)}
+                                className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-900 focus:border-emerald-700 focus:outline-none cursor-pointer"
+                              >
+                                <option value="UPI">
+                                  UPI (GPay / PhonePe / Paytm)
+                                </option>
+                                <option value="NEFT / RTGS">NEFT / RTGS</option>
+                                <option value="IMPS">IMPS</option>
+                                <option value="Bank Cheque">Bank Cheque</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[11px] font-semibold text-stone-700">
+                                UTR / Transaction Ref No. (Optional)
+                              </label>
+                              <input
+                                type="text"
+                                value={payRefNo}
+                                onChange={(e) => setPayRefNo(e.target.value)}
+                                placeholder="e.g., UTR412987654321"
+                                className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 font-mono-num text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingPaymentId(null)}
+                              className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-600 hover:bg-stone-50 cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#4E9F3D] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#3E8E2F] transition cursor-pointer"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Confirm Payment Made
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <div className="flex items-center gap-2.5 shrink-0">
-                  <span className="font-mono-num text-sm font-extrabold text-stone-900">
-                    {formatINR(pr.amount)}
-                  </span>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                      pr.status === 'completed'
-                        ? 'bg-green-100 text-green-800'
-                        : pr.status === 'withdrawn'
-                          ? 'bg-stone-200 text-stone-600'
-                          : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    {pr.status === 'completed'
-                      ? 'Completed'
-                      : pr.status === 'withdrawn'
-                        ? 'Withdrawn'
-                        : 'Pending'}
-                  </span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}

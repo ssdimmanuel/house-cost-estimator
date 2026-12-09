@@ -351,7 +351,7 @@ export const SiteCamModal: React.FC<SiteCamModalProps> = ({
           {/* CCTV HUD Bottom-Right */}
           <div className="pointer-events-none absolute bottom-3 right-4 inline-flex items-center gap-1.5 rounded-md bg-black/65 px-2.5 py-1 font-mono-num text-[10px] text-stone-300 backdrop-blur-xs">
             <Radio className="h-3 w-3 text-teal-400" />
-            <span>CS BUILDERS SITE CAM</span>
+            <span>SPACE DESIGNERS SITE CAM</span>
           </div>
 
           {/* Snapshot Toast */}

@@ -48,7 +48,7 @@ export function exportEstimateToCSV(
     project.cityTier;
 
   const rows: string[][] = [
-    ['Home Budget Calculator — Construction Cost Estimate'],
+    ['Space Designers and Constructions Pvt Limited — Construction Cost Estimate'],
     ['Home Plan Name', project.name || 'My New Home'],
     ['Generated On', new Date().toLocaleDateString('en-IN')],
     [],
@@ -254,7 +254,7 @@ export function exportPaymentsToExcel(rows: PaymentExportRow[]): void {
   const link = document.createElement('a');
   const today = new Date().toISOString().slice(0, 10);
   link.href = url;
-  link.download = `cs-builders-payments-${today}.csv`;
+  link.download = `space-designers-payments-${today}.csv`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

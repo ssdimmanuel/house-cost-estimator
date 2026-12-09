@@ -3,6 +3,7 @@ import { BuilderPortal } from './components/BuilderPortal';
 import { EstimatorTab } from './components/EstimatorTab';
 import { AppMode, AppTab, AppTheme, Header } from './components/Header';
 import { InitiateProjectModal } from './components/InitiateProjectModal';
+import { LoginPage } from './components/LoginPage';
 import { PaymentPlanTab } from './components/PaymentPlanTab';
 import { PrintSummary } from './components/PrintSummary';
 import { ProjectTrackerTab } from './components/ProjectTrackerTab';
@@ -150,7 +151,16 @@ function loadInitialRequests(): ProjectRequest[] {
 }
 
 export const App: React.FC = () => {
-  const [mode, setMode] = useState<AppMode>('customer');
+  const [authRole, setAuthRole] = useState<AppMode | null>(() => {
+    try {
+      const saved = sessionStorage.getItem('nirmaanest_auth_role_v1');
+      if (saved === 'customer' || saved === 'builder') return saved;
+    } catch {
+      // ignore
+    }
+    return null;
+  });
+  const [mode, setMode] = useState<AppMode>(() => authRole ?? 'customer');
   const [theme, setTheme] = useState<AppTheme>(() => {
     try {
       const saved = localStorage.getItem('nirmaanest_theme_v1') as AppTheme | null;
@@ -177,10 +187,38 @@ export const App: React.FC = () => {
       null
   );
   const [isInitiateModalOpen, setIsInitiateModalOpen] = useState(false);
-  const [builderLoggedIn, setBuilderLoggedIn] = useState(false);
-  const [builderName, setBuilderName] = useState(
-    'CS Builders and Home Developers'
+  const [builderLoggedIn, setBuilderLoggedIn] = useState(
+    () => authRole === 'builder'
   );
+  const [builderName, setBuilderName] = useState(
+    'Space Designers and Constructions Pvt Limited'
+  );
+
+  const handleUnifiedLogin = (role: AppMode, displayName: string) => {
+    setAuthRole(role);
+    setMode(role);
+    if (role === 'builder') {
+      setBuilderLoggedIn(true);
+      setBuilderName(
+        displayName || 'Space Designers and Constructions Pvt Limited'
+      );
+    }
+    try {
+      sessionStorage.setItem('nirmaanest_auth_role_v1', role);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSignOut = () => {
+    setAuthRole(null);
+    setBuilderLoggedIn(false);
+    try {
+      sessionStorage.removeItem('nirmaanest_auth_role_v1');
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     try {
@@ -213,6 +251,9 @@ export const App: React.FC = () => {
     customerRequests.find((r) => r.id === activeRequestId) ??
     customerRequests[0] ??
     null;
+  const pendingCustomerPaymentsCount = (
+    activeRequest?.paymentRequests ?? []
+  ).filter((p) => p.status === 'pending').length;
   const unreadRequestsCount = requests.filter((r) => !r.builderRead).length;
 
   const handleReset = () => {
@@ -402,6 +443,35 @@ export const App: React.FC = () => {
     );
   };
 
+  const handleCustomerConfirmPayment = (
+    requestId: string,
+    paymentId: string,
+    paymentMethod: string,
+    paymentReference: string
+  ) => {
+    const nowIso = new Date().toISOString();
+    setRequests((prev) =>
+      prev.map((r) =>
+        r.id === requestId
+          ? {
+              ...r,
+              paymentRequests: (r.paymentRequests ?? []).map((p) =>
+                p.id === paymentId
+                  ? {
+                      ...p,
+                      status: 'completed',
+                      paidAt: nowIso,
+                      paymentMethod,
+                      paymentReference: paymentReference.trim() || undefined,
+                    }
+                  : p
+              ),
+            }
+          : r
+      )
+    );
+  };
+
   const handleUpdateVendorStatus = (
     requestId: string,
     vendorId: string,
@@ -445,6 +515,22 @@ export const App: React.FC = () => {
     );
   };
 
+  if (!authRole) {
+    return (
+      <div
+        data-theme={theme}
+        className="min-h-screen bg-[#FAF9F6] blueprint-dots text-[#14241E] transition-colors duration-200"
+      >
+        <LoginPage
+          theme={theme}
+          onThemeChange={setTheme}
+          unreadRequestsCount={unreadRequestsCount}
+          onLogin={handleUnifiedLogin}
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       data-theme={theme}
@@ -456,16 +542,21 @@ export const App: React.FC = () => {
           setProject((prev) => ({ ...prev, name }))
         }
         mode={mode}
-        onModeChange={setMode}
+        onModeChange={(nextMode) => {
+          setMode(nextMode);
+          if (nextMode === 'builder') setBuilderLoggedIn(true);
+        }}
         theme={theme}
         onThemeChange={setTheme}
         activeTab={activeTab}
         onTabChange={setActiveTab}
         hasActiveRequest={Boolean(activeRequest)}
+        pendingPaymentsCount={pendingCustomerPaymentsCount}
         unreadRequestsCount={unreadRequestsCount}
         onDownloadPDF={handleDownloadPDF}
         onDownloadCSV={handleDownloadCSV}
         onReset={handleReset}
+        onSignOut={handleSignOut}
       />
 
       <main className="no-print mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
@@ -478,7 +569,7 @@ export const App: React.FC = () => {
               setBuilderName(name);
               setBuilderLoggedIn(true);
             }}
-            onLogout={() => setBuilderLoggedIn(false)}
+            onLogout={handleSignOut}
             onMarkRead={handleMarkRequestRead}
             onUpdateStep={handleUpdateStep}
             onUpdateHealth={handleUpdateHealth}
@@ -513,6 +604,14 @@ export const App: React.FC = () => {
                 request={activeRequest}
                 onRateStep={(stepIndex, stars, comment) =>
                   handleRateStep(activeRequest.id, stepIndex, stars, comment)
+                }
+                onConfirmPayment={(paymentId, method, refNo) =>
+                  handleCustomerConfirmPayment(
+                    activeRequest.id,
+                    paymentId,
+                    method,
+                    refNo
+                  )
                 }
                 onBackToEstimator={() => setActiveTab('estimator')}
                 onSwitchToBuilder={() => setMode('builder')}

@@ -94,10 +94,11 @@ export const PrintSummary: React.FC<PrintSummaryProps> = ({
       <div className="flex items-start justify-between border-b-2 border-stone-900 pb-4">
         <div>
           <h1 className="font-display text-2xl font-extrabold tracking-tight">
-            Home Construction Budget Estimate
+            Space Designers and Constructions Pvt Limited
           </h1>
           <p className="mt-1 text-sm text-stone-600">
-            Plan: <strong>{project.name || 'My New Home'}</strong>
+            House Construction Budget Estimate · Plan:{' '}
+            <strong>{project.name || 'My New Home'}</strong>
           </p>
         </div>
         <div className="text-right text-xs text-stone-500">

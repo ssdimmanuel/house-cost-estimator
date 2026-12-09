@@ -125,6 +125,8 @@ export interface PaymentRequestRecord {
   note?: string;
   sentAt: string;
   paidAt?: string;
+  paymentMethod?: string;
+  paymentReference?: string;
   status: PaymentRequestStatus;
 }
 

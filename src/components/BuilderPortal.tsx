@@ -157,7 +157,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
   onAddProjectVendor,
   onBackToCustomer,
 }) => {
-  const [email, setEmail] = useState('admin@csbuilders.in');
+  const [email, setEmail] = useState('admin@spacedesigners.in');
   const [password, setPassword] = useState('••••••••');
   const [builderTab, setBuilderTab] = useState<
     | 'dashboard'
@@ -346,7 +346,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
   if (!isLoggedIn) {
     const handleSignIn = (e: React.FormEvent) => {
       e.preventDefault();
-      onLogin('CS Builders and Home Developers');
+      onLogin('Space Designers and Constructions Pvt Limited');
     };
 
     return (
@@ -356,7 +356,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
             <HardHat className="h-6 w-6" />
           </div>
           <h1 className="font-display text-xl font-extrabold text-stone-900">
-            CS Builders and Home Developers
+            Space Designers and Constructions Pvt Limited
           </h1>
           <p className="mt-1 text-xs text-stone-500">
             Builder Portal Login · View incoming customer project requests,
@@ -538,8 +538,8 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                 )}
               </div>
               <p className="text-xs text-stone-400">
-                CS Builders and Home Developers · Manage projects, site
-                engineers & architects
+                Space Designers and Constructions Pvt Limited · Manage projects,
+                site engineers, architects &amp; vendors
               </p>
             </div>
           </div>
@@ -1263,6 +1263,10 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                                   {row.referenceCode}
                                 </span>{' '}
                                 · {pr.reason}
+                                {pr.paymentMethod ? ` · ${pr.paymentMethod}` : ''}
+                                {pr.paymentReference
+                                  ? ` (${pr.paymentReference})`
+                                  : ''}
                               </div>
                             </td>
                             <td className="px-3 py-3">

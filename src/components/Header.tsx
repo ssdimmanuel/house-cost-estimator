@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   HardHat,
   Home,
+  LogOut,
   RotateCcw,
 } from 'lucide-react';
 
@@ -31,10 +32,12 @@ interface HeaderProps {
   activeTab: AppTab;
   onTabChange: (tab: AppTab) => void;
   hasActiveRequest: boolean;
+  pendingPaymentsCount?: number;
   unreadRequestsCount: number;
   onDownloadPDF: () => void;
   onDownloadCSV: () => void;
   onReset: () => void;
+  onSignOut: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -47,10 +50,11 @@ export const Header: React.FC<HeaderProps> = ({
   activeTab,
   onTabChange,
   hasActiveRequest,
-  unreadRequestsCount,
+  pendingPaymentsCount = 0,
   onDownloadPDF,
   onDownloadCSV,
   onReset,
+  onSignOut,
 }) => {
   return (
     <header className="no-print sticky top-0 z-30 border-b border-stone-200/90 bg-white/95 backdrop-blur-md">
@@ -62,10 +66,10 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-display text-base font-extrabold tracking-tight text-stone-900">
-                  Home Budget Calculator
+                <span className="font-display text-sm sm:text-base font-extrabold tracking-tight text-stone-900 truncate">
+                  Space Designers &amp; Constructions Pvt Ltd
                 </span>
-                <span className="hidden sm:inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-inset ring-amber-200">
+                <span className="hidden md:inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-inset ring-amber-200">
                   India · ₹ INR
                 </span>
               </div>
@@ -103,26 +107,17 @@ export const Header: React.FC<HeaderProps> = ({
               ))}
             </div>
 
-            {/* Builder Portal Toggle */}
-            <button
-              type="button"
-              onClick={() =>
-                onModeChange(mode === 'customer' ? 'builder' : 'customer')
-              }
-              className={`relative inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
-                mode === 'builder'
-                  ? 'border-[#064E3B] bg-[#064E3B] text-white'
-                  : 'border-stone-200 bg-stone-50 text-stone-800 hover:bg-stone-100'
-              }`}
-            >
-              <HardHat className="h-3.5 w-3.5 text-orange-500" />
-              <span>{mode === 'builder' ? 'Customer View' : 'Builder Login'}</span>
-              {mode === 'customer' && unreadRequestsCount > 0 && (
-                <span className="ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#065F46] px-1 text-[10px] font-extrabold text-white">
-                  {unreadRequestsCount}
-                </span>
-              )}
-            </button>
+            {/* Switch to Customer View (shown only when logged in as Builder) */}
+            {mode === 'builder' && (
+              <button
+                type="button"
+                onClick={() => onModeChange('customer')}
+                className="relative inline-flex items-center gap-1.5 rounded-xl border border-[#064E3B] bg-[#064E3B] px-3 py-2 text-xs font-bold text-white transition cursor-pointer hover:bg-[#053D2E]"
+              >
+                <HardHat className="h-3.5 w-3.5 text-amber-500" />
+                <span>Customer View</span>
+              </button>
+            )}
 
             {mode === 'customer' && (
               <>
@@ -153,6 +148,16 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
               </>
             )}
+
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-xs font-semibold text-stone-600 hover:bg-stone-50 hover:border-stone-300 transition cursor-pointer"
+              title="Sign Out to Login Page"
+            >
+              <LogOut className="h-3.5 w-3.5 text-stone-500" />
+              <span className="hidden lg:inline">Sign Out</span>
+            </button>
           </div>
         </div>
 
@@ -195,9 +200,15 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <ClipboardCheck className="h-4 w-4" />
                 <span>Project Status</span>
-                <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
-                  Live
-                </span>
+                {pendingPaymentsCount > 0 ? (
+                  <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                    {pendingPaymentsCount} Payment Due
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                    Live
+                  </span>
+                )}
               </button>
             )}
           </nav>
