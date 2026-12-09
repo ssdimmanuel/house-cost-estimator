@@ -29,6 +29,13 @@ import {
   ResourceAllocationData,
   VendorEngagementStatus,
 } from './types';
+import {
+  fetchProjectsWithPaymentsFromDB,
+  isSupabaseConfigured,
+  seedProjectsAndPaymentsToDB,
+  upsertPaymentRequestToDB,
+  upsertProjectToDB,
+} from './lib/supabase';
 import { calculateEstimate } from './utils/calculator';
 import { exportEstimateToCSV } from './utils/formatters';
 
@@ -193,6 +200,46 @@ export const App: React.FC = () => {
   const [builderName, setBuilderName] = useState(
     'Space Designers and Constructions Pvt Limited'
   );
+  const [projectsDbStatus, setProjectsDbStatus] = useState<
+    'local' | 'syncing' | 'connected' | 'error'
+  >(isSupabaseConfigured ? 'syncing' : 'local');
+
+  // Sync projects & payment_requests with Supabase on load
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    setProjectsDbStatus('syncing');
+    fetchProjectsWithPaymentsFromDB()
+      .then(async (dbProjects) => {
+        if (cancelled) return;
+        if (dbProjects === null) {
+          setProjectsDbStatus('error');
+          return;
+        }
+        if (dbProjects.length > 0) {
+          setRequests(dbProjects);
+          const firstCustomerProj = dbProjects.find(
+            (r) => !r.id.startsWith('demo-req-')
+          );
+          if (firstCustomerProj) {
+            setActiveRequestId((prev) => prev ?? firstCustomerProj.id);
+          }
+          setProjectsDbStatus('connected');
+        } else {
+          // Empty Supabase projects table -> seed current projects once
+          const seeded = await seedProjectsAndPaymentsToDB(requests);
+          if (!cancelled) {
+            setProjectsDbStatus(seeded ? 'connected' : 'error');
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setProjectsDbStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleUnifiedLogin = (role: AppMode, displayName: string) => {
     setAuthRole(role);
@@ -291,11 +338,19 @@ export const App: React.FC = () => {
     setActiveRequestId(newRequest.id);
     setIsInitiateModalOpen(false);
     setActiveTab('tracker');
+    if (isSupabaseConfigured) {
+      void upsertProjectToDB(newRequest);
+    }
   };
 
   const handleMarkRequestRead = (id: string) => {
     setRequests((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, builderRead: true } : r))
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        const updated = { ...r, builderRead: true };
+        if (isSupabaseConfigured) void upsertProjectToDB(updated);
+        return updated;
+      })
     );
   };
 
@@ -332,7 +387,7 @@ export const App: React.FC = () => {
           }
         }
 
-        return {
+        const updated: ProjectRequest = {
           ...r,
           builderRead: true,
           currentStepIndex: clamped,
@@ -340,6 +395,8 @@ export const App: React.FC = () => {
           stepDates: nextDates,
           builderNote: note !== undefined ? note : r.builderNote,
         };
+        if (isSupabaseConfigured) void upsertProjectToDB(updated);
+        return updated;
       })
     );
   };
@@ -354,7 +411,7 @@ export const App: React.FC = () => {
       prev.map((r) => {
         if (r.id !== id) return r;
         const prevRating = r.stepRatings?.[stepIndex];
-        return {
+        const updated: ProjectRequest = {
           ...r,
           stepRatings: {
             ...(r.stepRatings ?? {}),
@@ -365,6 +422,8 @@ export const App: React.FC = () => {
             },
           },
         };
+        if (isSupabaseConfigured) void upsertProjectToDB(updated);
+        return updated;
       })
     );
   };
@@ -374,21 +433,27 @@ export const App: React.FC = () => {
     allocation: ResourceAllocationData
   ) => {
     setRequests((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              builderRead: true,
-              resourceAllocation: allocation,
-            }
-          : r
-      )
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        const updated: ProjectRequest = {
+          ...r,
+          builderRead: true,
+          resourceAllocation: allocation,
+        };
+        if (isSupabaseConfigured) void upsertProjectToDB(updated);
+        return updated;
+      })
     );
   };
 
   const handleUpdateHealth = (id: string, projectHealth: ProjectHealthStatus) => {
     setRequests((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, projectHealth } : r))
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        const updated = { ...r, projectHealth };
+        if (isSupabaseConfigured) void upsertProjectToDB(updated);
+        return updated;
+      })
     );
   };
 
@@ -403,14 +468,14 @@ export const App: React.FC = () => {
       status: 'pending',
     };
     setRequests((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              paymentRequests: [newPayment, ...(r.paymentRequests ?? [])],
-            }
-          : r
-      )
+      prev.map((r) => {
+        if (r.id !== id) return r;
+        if (isSupabaseConfigured) void upsertPaymentRequestToDB(r, newPayment);
+        return {
+          ...r,
+          paymentRequests: [newPayment, ...(r.paymentRequests ?? [])],
+        };
+      })
     );
   };
 
@@ -421,25 +486,24 @@ export const App: React.FC = () => {
   ) => {
     const nowIso = new Date().toISOString();
     setRequests((prev) =>
-      prev.map((r) =>
-        r.id === requestId
-          ? {
-              ...r,
-              paymentRequests: (r.paymentRequests ?? []).map((p) =>
-                p.id === paymentId
-                  ? {
-                      ...p,
-                      status: nextStatus,
-                      paidAt:
-                        nextStatus === 'completed'
-                          ? p.paidAt ?? nowIso
-                          : undefined,
-                    }
-                  : p
-              ),
-            }
-          : r
-      )
+      prev.map((r) => {
+        if (r.id !== requestId) return r;
+        return {
+          ...r,
+          paymentRequests: (r.paymentRequests ?? []).map((p) => {
+            if (p.id !== paymentId) return p;
+            const updatedPay: PaymentRequestRecord = {
+              ...p,
+              status: nextStatus,
+              paidAt:
+                nextStatus === 'completed' ? p.paidAt ?? nowIso : undefined,
+            };
+            if (isSupabaseConfigured)
+              void upsertPaymentRequestToDB(r, updatedPay);
+            return updatedPay;
+          }),
+        };
+      })
     );
   };
 
@@ -451,24 +515,25 @@ export const App: React.FC = () => {
   ) => {
     const nowIso = new Date().toISOString();
     setRequests((prev) =>
-      prev.map((r) =>
-        r.id === requestId
-          ? {
-              ...r,
-              paymentRequests: (r.paymentRequests ?? []).map((p) =>
-                p.id === paymentId
-                  ? {
-                      ...p,
-                      status: 'completed',
-                      paidAt: nowIso,
-                      paymentMethod,
-                      paymentReference: paymentReference.trim() || undefined,
-                    }
-                  : p
-              ),
-            }
-          : r
-      )
+      prev.map((r) => {
+        if (r.id !== requestId) return r;
+        return {
+          ...r,
+          paymentRequests: (r.paymentRequests ?? []).map((p) => {
+            if (p.id !== paymentId) return p;
+            const updatedPay: PaymentRequestRecord = {
+              ...p,
+              status: 'completed',
+              paidAt: nowIso,
+              paymentMethod,
+              paymentReference: paymentReference.trim() || undefined,
+            };
+            if (isSupabaseConfigured)
+              void upsertPaymentRequestToDB(r, updatedPay);
+            return updatedPay;
+          }),
+        };
+      })
     );
   };
 
@@ -478,16 +543,17 @@ export const App: React.FC = () => {
     status: VendorEngagementStatus
   ) => {
     setRequests((prev) =>
-      prev.map((r) =>
-        r.id === requestId
-          ? {
-              ...r,
-              vendors: (
-                r.vendors ?? createDefaultProjectVendors(r.currentStepIndex)
-              ).map((v) => (v.id === vendorId ? { ...v, status } : v)),
-            }
-          : r
-      )
+      prev.map((r) => {
+        if (r.id !== requestId) return r;
+        const updated: ProjectRequest = {
+          ...r,
+          vendors: (
+            r.vendors ?? createDefaultProjectVendors(r.currentStepIndex)
+          ).map((v) => (v.id === vendorId ? { ...v, status } : v)),
+        };
+        if (isSupabaseConfigured) void upsertProjectToDB(updated);
+        return updated;
+      })
     );
   };
 
@@ -500,18 +566,18 @@ export const App: React.FC = () => {
       id: `ven-${Date.now()}`,
     };
     setRequests((prev) =>
-      prev.map((r) =>
-        r.id === requestId
-          ? {
-              ...r,
-              vendors: [
-                ...(r.vendors ??
-                  createDefaultProjectVendors(r.currentStepIndex)),
-                newVendor,
-              ],
-            }
-          : r
-      )
+      prev.map((r) => {
+        if (r.id !== requestId) return r;
+        const updated: ProjectRequest = {
+          ...r,
+          vendors: [
+            ...(r.vendors ?? createDefaultProjectVendors(r.currentStepIndex)),
+            newVendor,
+          ],
+        };
+        if (isSupabaseConfigured) void upsertProjectToDB(updated);
+        return updated;
+      })
     );
   };
 
@@ -565,6 +631,7 @@ export const App: React.FC = () => {
             isLoggedIn={builderLoggedIn}
             builderName={builderName}
             requests={requests}
+            projectsDbStatus={projectsDbStatus}
             onLogin={(name) => {
               setBuilderName(name);
               setBuilderLoggedIn(true);

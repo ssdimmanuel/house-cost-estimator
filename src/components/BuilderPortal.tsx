@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  BarChart3,
   Bell,
   Briefcase,
   Building2,
@@ -37,6 +38,7 @@ import {
   X,
 } from 'lucide-react';
 import { SiteCamModal } from './SiteCamModal';
+import { BuilderReportsTab } from './BuilderReportsTab';
 import {
   fetchArchitectsFromDB,
   fetchSiteEngineersFromDB,
@@ -79,6 +81,7 @@ interface BuilderPortalProps {
   isLoggedIn: boolean;
   builderName: string;
   requests: ProjectRequest[];
+  projectsDbStatus?: 'local' | 'syncing' | 'connected' | 'error';
   onLogin: (builderName: string) => void;
   onLogout: () => void;
   onMarkRead: (id: string) => void;
@@ -145,6 +148,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
   isLoggedIn,
   builderName,
   requests,
+  projectsDbStatus = 'local',
   onLogin,
   onLogout,
   onMarkRead,
@@ -163,6 +167,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
     | 'dashboard'
     | 'projects'
     | 'payments'
+    | 'reports'
     | 'requests'
     | 'engineers'
     | 'architects'
@@ -527,10 +532,16 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
               <HardHat className="h-5 w-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-display text-lg font-extrabold text-white">
                   {builderName}
                 </h1>
+                {projectsDbStatus === 'connected' && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-green-500/20 px-2.5 py-0.5 text-[10px] font-bold text-green-300 ring-1 ring-inset ring-green-400/30">
+                    <Database className="h-3 w-3" />
+                    Cloud DB Live
+                  </span>
+                )}
                 {unreadCount > 0 && (
                   <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-[11px] font-bold text-white">
                     {unreadCount} New Request{unreadCount > 1 ? 's' : ''}
@@ -612,53 +623,137 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setBuilderTab('engineers')}
+            onClick={() => {
+              if (
+                builderTab !== 'engineers' &&
+                builderTab !== 'architects' &&
+                builderTab !== 'vendors'
+              ) {
+                setBuilderTab('engineers');
+              }
+            }}
             className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
-              builderTab === 'engineers'
-                ? 'border-amber-500 text-white'
-                : 'border-transparent text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            <Users className="h-4 w-4" />
-            <span>Site Engineers</span>
-            <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
-              {employees.length}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setBuilderTab('architects')}
-            className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
-              builderTab === 'architects'
-                ? 'border-amber-500 text-white'
-                : 'border-transparent text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            <Compass className="h-4 w-4" />
-            <span>Architects</span>
-            <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
-              {architects.length}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setBuilderTab('vendors')}
-            className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
+              builderTab === 'engineers' ||
+              builderTab === 'architects' ||
               builderTab === 'vendors'
                 ? 'border-amber-500 text-white'
                 : 'border-transparent text-stone-400 hover:text-stone-200'
             }`}
           >
-            <Store className="h-4 w-4" />
-            <span>Vendors</span>
+            <Users className="h-4 w-4" />
+            <span>Team Directory</span>
             <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
-              {firmVendors.length}
+              {employees.length + architects.length + firmVendors.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setBuilderTab('reports')}
+            className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
+              builderTab === 'reports'
+                ? 'border-amber-500 text-white'
+                : 'border-transparent text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            <BarChart3 className="h-4 w-4" />
+            <span>Reports</span>
+            <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+              5
             </span>
           </button>
         </nav>
       </div>
 
-      {builderTab === 'dashboard' ? (() => {
+      {/* Team Directory Sub-Navigation Bar */}
+      {(builderTab === 'engineers' ||
+        builderTab === 'architects' ||
+        builderTab === 'vendors') && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white px-4 py-3 shadow-xs">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-[#064E3B]" />
+            <span className="font-display text-sm font-extrabold text-stone-900">
+              Team Directory
+            </span>
+            <span className="hidden sm:inline text-xs text-stone-400">
+              · Manage your site engineers, architects & approved vendors
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setBuilderTab('engineers')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                builderTab === 'engineers'
+                  ? 'bg-[#064E3B] text-white shadow-xs'
+                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+              }`}
+            >
+              <HardHat className="h-3.5 w-3.5" />
+              <span>Site Engineers</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                  builderTab === 'engineers'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-white text-stone-700'
+                }`}
+              >
+                {employees.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setBuilderTab('architects')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                builderTab === 'architects'
+                  ? 'bg-[#064E3B] text-white shadow-xs'
+                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+              }`}
+            >
+              <Compass className="h-3.5 w-3.5" />
+              <span>Architects</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                  builderTab === 'architects'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-white text-stone-700'
+                }`}
+              >
+                {architects.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setBuilderTab('vendors')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                builderTab === 'vendors'
+                  ? 'bg-[#064E3B] text-white shadow-xs'
+                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+              }`}
+            >
+              <Store className="h-3.5 w-3.5" />
+              <span>Vendors</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                  builderTab === 'vendors'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-white text-stone-700'
+                }`}
+              >
+                {firmVendors.length}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {builderTab === 'reports' ? (
+        <BuilderReportsTab
+          requests={requests}
+          employees={employees}
+          architects={architects}
+          firmVendors={firmVendors}
+        />
+      ) : builderTab === 'dashboard' ? (() => {
         const activeList = requests.filter(
           (r) => (r.projectHealth ?? 'active') === 'active'
         );
