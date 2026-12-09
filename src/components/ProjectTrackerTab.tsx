@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
   Bell,
   Calendar,
@@ -83,7 +83,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Confirmation / Live Status Hero Banner */}
-      <div className="rounded-2xl bg-stone-900 p-6 text-white shadow-lg">
+      <div className="rounded-2xl bg-[#064E3B] p-6 text-white shadow-lg">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -109,7 +109,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
             <div className="text-[11px] uppercase tracking-wider text-stone-400">
               Estimated Budget
             </div>
-            <div className="font-display text-2xl font-extrabold text-orange-400">
+            <div className="font-display text-2xl font-extrabold text-amber-300">
               {formatINRCompact(estimateSnapshot.grandTotal)}
             </div>
             <div className="font-mono-num text-xs text-stone-400">
@@ -121,7 +121,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
         {/* Builder Notification Pill */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/8 px-4 py-3 text-xs text-stone-200">
           <div className="flex items-center gap-2.5">
-            <Bell className="h-4 w-4 shrink-0 text-orange-400" />
+            <Bell className="h-4 w-4 shrink-0 text-amber-300" />
             <span>
               <strong>Builder Notified:</strong> Your request was sent on{' '}
               {new Date(request.createdAt).toLocaleString('en-IN', {
@@ -149,13 +149,13 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
                 {PROJECT_LIFECYCLE_STEPS[currentStepIndex]?.title}
               </strong>
             </span>
-            <span className="font-mono-num font-bold text-orange-300">
+            <span className="font-mono-num font-bold text-amber-300">
               {progressPct}%
             </span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-orange-500 to-teal-400 transition-all duration-500"
+              className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-500"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -167,7 +167,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
         <section className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 shadow-xs">
           <div className="flex items-center justify-between gap-2 mb-3">
             <h2 className="font-display text-sm font-bold text-stone-900 flex items-center gap-2">
-              <Bell className="h-4 w-4 text-orange-600" />
+              <Bell className="h-4 w-4 text-amber-600" />
               Payment Requests from Builder ({request.paymentRequests.length})
             </h2>
           </div>
@@ -271,7 +271,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
                   onClick={() => selectStep(step.index)}
                   className={`group relative flex flex-col items-center text-center rounded-xl p-2.5 transition cursor-pointer ${
                     isSelected
-                      ? 'bg-orange-50/80 ring-2 ring-orange-500/40'
+                      ? 'bg-amber-50/80 ring-2 ring-amber-500/40'
                       : 'hover:bg-stone-50'
                   }`}
                 >
@@ -291,7 +291,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
                       isCompleted
                         ? 'border-teal-600 bg-teal-600 text-white'
                         : isCurrent
-                          ? 'border-orange-600 bg-orange-50 text-orange-700 ring-4 ring-orange-100'
+                          ? 'border-[#065F46] bg-amber-50 text-emerald-800 ring-4 ring-amber-100'
                           : 'border-stone-200 bg-white text-stone-400 group-hover:border-stone-300'
                     }`}
                   >
@@ -311,7 +311,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
                   <span
                     className={`mt-0.5 text-[11px] font-bold leading-tight line-clamp-2 ${
                       isSelected
-                        ? 'text-orange-800'
+                        ? 'text-amber-900'
                         : isCompleted || isCurrent
                           ? 'text-stone-900'
                           : 'text-stone-500'
@@ -333,7 +333,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
                         isCompleted
                           ? 'bg-teal-100 text-teal-800'
                           : isCurrent
-                            ? 'bg-orange-100 text-orange-800'
+                            ? 'bg-amber-100 text-amber-900'
                             : 'bg-stone-100 text-stone-500'
                       }`}
                     >
@@ -356,7 +356,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
         <div
           className={`mt-4 rounded-2xl border p-5 transition ${
             activeIsCurrent
-              ? 'border-orange-300 bg-orange-50/40'
+              ? 'border-amber-300 bg-amber-50/40'
               : activeIsCompleted
                 ? 'border-teal-200 bg-teal-50/30'
                 : 'border-stone-200 bg-stone-50/60'
@@ -376,7 +376,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
                     activeIsCompleted
                       ? 'bg-teal-100 text-teal-800'
                       : activeIsCurrent
-                        ? 'bg-orange-600 text-white'
+                        ? 'bg-[#065F46] text-white'
                         : 'bg-stone-200/80 text-stone-600'
                   }`}
                 >
@@ -399,7 +399,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
                 <div className="text-[10px] uppercase font-bold text-stone-400">
                   Est. Stage Cost
                 </div>
-                <div className="font-mono-num text-sm font-extrabold text-orange-700">
+                <div className="font-mono-num text-sm font-extrabold text-emerald-800">
                   {formatINRCompact(activeCost)}
                 </div>
               </div>
@@ -441,7 +441,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
             </span>
 
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-3 py-1.5 font-mono-num font-medium text-stone-700">
-              <Clock className="h-3.5 w-3.5 text-orange-600" />
+              <Clock className="h-3.5 w-3.5 text-amber-600" />
               {activeDates.isCompleted ? 'No. of Days:' : 'Est. Duration:'}{' '}
               <strong className="text-stone-900">
                 {activeDates.durationDays}{' '}
@@ -453,12 +453,12 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
           {/* Site Engineer, Architect & Crew Summary on Step 04 */}
           {activeStep.id === 'resource_allocation' &&
             request.resourceAllocation && (
-              <div className="mt-4 rounded-xl border border-orange-200 bg-white p-4 space-y-2.5">
+              <div className="mt-4 rounded-xl border border-amber-200 bg-white p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-stone-900">
-                    <HardHat className="h-4 w-4 text-orange-600" />
+                    <HardHat className="h-4 w-4 text-amber-600" />
                     Assigned Site Engineer:{' '}
-                    <span className="text-orange-700">
+                    <span className="text-emerald-800">
                       {request.resourceAllocation.siteEngineerName}
                     </span>
                     {request.resourceAllocation.siteEngineerPhone && (
@@ -558,7 +558,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
                     value={commentDraft}
                     onChange={(e) => setCommentDraft(e.target.value)}
                     placeholder="Share quick feedback on workmanship or timeliness..."
-                    className="flex-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-stone-900 focus:border-orange-500 focus:outline-none"
+                    className="flex-1 rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
                   />
                   <button
                     type="button"
@@ -570,7 +570,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
                       );
                       setEditingComment(false);
                     }}
-                    className="rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-stone-800 cursor-pointer"
+                    className="rounded-lg bg-[#064E3B] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#053D2E] cursor-pointer"
                   >
                     Save
                   </button>
@@ -610,7 +610,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
             <button
               type="button"
               onClick={onBackToEstimator}
-              className="text-xs font-semibold text-orange-700 hover:text-orange-800 cursor-pointer"
+              className="text-xs font-semibold text-emerald-800 hover:text-emerald-950 cursor-pointer"
             >
               ← Back to Estimator
             </button>
@@ -618,7 +618,7 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
 
           <div className="space-y-2 text-xs text-stone-600">
             <div className="flex items-start gap-2">
-              <Home className="mt-0.5 h-3.5 w-3.5 shrink-0 text-orange-600" />
+              <Home className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
               <span>
                 <strong className="text-stone-900">
                   {formatNumberIN(estimateSnapshot.totalBuiltUpArea)} sq. ft.

@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import {
   Car,
   CheckCircle2,
@@ -121,7 +121,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Friendly Welcome Strip */}
-      <div className="rounded-2xl border border-orange-200/70 bg-gradient-to-r from-orange-50/90 via-amber-50/60 to-white px-5 py-4">
+      <div className="rounded-2xl border border-amber-200/70 bg-gradient-to-r from-emerald-50/90 via-amber-50/50 to-white px-5 py-4">
         <h1 className="font-display text-lg sm:text-xl font-extrabold text-stone-900">
           How much will it cost to build your house?
         </h1>
@@ -138,7 +138,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
           <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100 text-orange-700 font-display text-sm font-extrabold">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-emerald-800 font-display text-sm font-extrabold">
                   1
                 </div>
                 <div>
@@ -198,8 +198,8 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                       onClick={() => applyPlotPreset(preset)}
                       className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                         isActive
-                          ? 'bg-orange-600 text-white shadow-xs'
-                          : 'border border-stone-200 bg-stone-50 text-stone-700 hover:border-orange-300 hover:bg-orange-50/50'
+                          ? 'bg-[#065F46] text-white shadow-xs'
+                          : 'border border-stone-200 bg-stone-50 text-stone-700 hover:border-amber-300 hover:bg-amber-50/50'
                       }`}
                     >
                       {preset.label}{' '}
@@ -217,10 +217,10 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                 <div className="sm:col-span-2">
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-sm font-semibold text-stone-800 flex items-center gap-1.5">
-                      <Home className="h-4 w-4 text-orange-600" />
+                      <Home className="h-4 w-4 text-amber-600" />
                       Living Area per Floor (sq. ft.)
                     </label>
-                    <span className="font-mono-num text-sm font-bold text-orange-700">
+                    <span className="font-mono-num text-sm font-bold text-emerald-800">
                       {formatNumberIN(project.builtUpAreaPerFloor)} sq. ft.
                     </span>
                   </div>
@@ -240,7 +240,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                           builtUpAreaPerFloor: Number(e.target.value),
                         }))
                       }
-                      className="flex-1 accent-orange-600 cursor-pointer"
+                      className="flex-1 accent-[#065F46] cursor-pointer"
                     />
                     <input
                       type="number"
@@ -257,7 +257,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                           ),
                         }))
                       }
-                      className="w-28 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 font-mono-num text-sm font-bold text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
+                      className="w-28 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 font-mono-num text-sm font-bold text-stone-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
                     />
                   </div>
                   <p className="mt-1 text-[11px] text-stone-500">
@@ -283,7 +283,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                           plotArea: Math.max(0, Number(e.target.value)),
                         }))
                       }
-                      className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 font-mono-num text-sm font-bold text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 font-mono-num text-sm font-bold text-stone-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
                     />
                     <p className="mt-1 text-[11px] text-stone-500">
                       Example: 30 ft × 40 ft = 1,200 sq. ft.
@@ -294,7 +294,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                       <label className="text-sm font-semibold text-stone-800">
                         How much of the plot to build on?
                       </label>
-                      <span className="font-mono-num text-xs font-bold text-orange-700">
+                      <span className="font-mono-num text-xs font-bold text-emerald-800">
                         {project.coveragePercent}% (
                         {formatNumberIN(
                           Math.round(
@@ -316,7 +316,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                           coveragePercent: Number(e.target.value),
                         }))
                       }
-                      className="mt-3 w-full accent-orange-600 cursor-pointer"
+                      className="mt-3 w-full accent-[#065F46] cursor-pointer"
                     />
                     <p className="mt-1 text-[11px] text-stone-500">
                       Usually 65%–75% is built; the rest is left open for light
@@ -329,7 +329,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
               {/* Number of Floors */}
               <div className="sm:col-span-2">
                 <label className="flex items-center gap-1.5 text-sm font-semibold text-stone-800 mb-2">
-                  <Layers className="h-4 w-4 text-orange-600" />
+                  <Layers className="h-4 w-4 text-amber-600" />
                   How many floors do you want to build?
                 </label>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -344,7 +344,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                         }
                         className={`rounded-xl border p-3 text-left transition cursor-pointer ${
                           selected
-                            ? 'border-stone-900 bg-stone-900 text-white shadow-xs'
+                            ? 'border-[#064E3B] bg-[#064E3B] text-white shadow-xs'
                             : 'border-stone-200 bg-stone-50/70 text-stone-800 hover:bg-stone-100'
                         }`}
                       >
@@ -408,7 +408,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                       }))
                     }
                     aria-label="Custom parking area"
-                    className="w-24 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 font-mono-num text-xs font-bold text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
+                    className="w-24 rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1.5 font-mono-num text-xs font-bold text-stone-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
@@ -476,7 +476,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                     }
                     className={`relative text-left rounded-xl border p-4 transition cursor-pointer ${
                       selected
-                        ? 'border-orange-500 bg-orange-50/40 ring-2 ring-orange-500/20'
+                        ? 'border-amber-500 bg-amber-50/40 ring-2 ring-amber-500/20'
                         : 'border-stone-200 bg-white hover:border-stone-300 hover:bg-stone-50/50'
                     }`}
                   >
@@ -509,7 +509,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                         >
                           <CheckCircle2
                             className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                              selected ? 'text-orange-600' : 'text-stone-400'
+                              selected ? 'text-amber-600' : 'text-stone-400'
                             }`}
                           />
                           <span>{spec}</span>
@@ -528,7 +528,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
               }`}
             >
               <label className="flex items-center gap-1.5 text-sm font-semibold text-stone-800 mb-3">
-                <MapPin className="h-4 w-4 text-orange-600" />
+                <MapPin className="h-4 w-4 text-amber-600" />
                 Where are you building?
               </label>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -550,7 +550,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                       }
                       className={`rounded-xl border p-3.5 text-left transition cursor-pointer ${
                         selected
-                          ? 'border-stone-900 bg-stone-900 text-white'
+                          ? 'border-[#064E3B] bg-[#064E3B] text-white'
                           : 'border-stone-200 bg-stone-50/60 text-stone-800 hover:bg-stone-100'
                       }`}
                     >
@@ -564,7 +564,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                       </p>
                       <div
                         className={`mt-2 text-[11px] font-medium ${
-                          selected ? 'text-orange-300' : 'text-teal-700'
+                          selected ? 'text-amber-300' : 'text-teal-700'
                         }`}
                       >
                         {CITY_HINTS[city.id]}
@@ -579,7 +579,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
             <div
               className={`mt-6 rounded-xl border p-4 transition ${
                 project.useCustomRatePerSqFt
-                  ? 'border-orange-400 bg-orange-50/50 ring-2 ring-orange-500/15'
+                  ? 'border-amber-400 bg-amber-50/50 ring-2 ring-amber-500/15'
                   : 'border-stone-200/90 bg-stone-50/60'
               }`}
             >
@@ -600,7 +600,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                           : p.customRatePerSqFt,
                       }));
                     }}
-                    className="mt-0.5 h-4 w-4 rounded accent-orange-600"
+                    className="mt-0.5 h-4 w-4 rounded accent-[#065F46]"
                   />
                   <div>
                     <div className="text-sm font-bold text-stone-900">
@@ -613,14 +613,14 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                   </div>
                 </div>
                 {project.useCustomRatePerSqFt && (
-                  <span className="shrink-0 rounded-full bg-orange-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                  <span className="shrink-0 rounded-full bg-[#065F46] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
                     Active
                   </span>
                 )}
               </label>
 
               {project.useCustomRatePerSqFt && (
-                <div className="mt-4 space-y-3 border-t border-orange-200/70 pt-4">
+                <div className="mt-4 space-y-3 border-t border-amber-200/70 pt-4">
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="relative flex-1 min-w-[160px]">
                       <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono-num text-sm font-bold text-stone-500">
@@ -642,7 +642,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                           }))
                         }
                         aria-label="Custom contractor rate per sq. ft."
-                        className="w-full rounded-xl border border-orange-300 bg-white py-2.5 pl-8 pr-16 font-mono-num text-base font-bold text-stone-900 focus:border-orange-500 focus:outline-none"
+                        className="w-full rounded-xl border border-amber-300 bg-white py-2.5 pl-8 pr-16 font-mono-num text-base font-bold text-stone-900 focus:border-emerald-700 focus:outline-none"
                       />
                       <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-stone-400">
                         / sq. ft.
@@ -662,8 +662,8 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                           }
                           className={`rounded-lg px-2.5 py-1.5 font-mono-num text-xs font-semibold transition cursor-pointer ${
                             project.customRatePerSqFt === rate
-                              ? 'bg-orange-600 text-white'
-                              : 'border border-stone-200 bg-white text-stone-700 hover:border-orange-300'
+                              ? 'bg-[#065F46] text-white'
+                              : 'border border-stone-200 bg-white text-stone-700 hover:border-amber-300'
                           }`}
                         >
                           ₹{formatNumberIN(rate)}
@@ -687,7 +687,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                         customRatePerSqFt: Number(e.target.value),
                       }))
                     }
-                    className="w-full accent-orange-600 cursor-pointer"
+                    className="w-full accent-[#065F46] cursor-pointer"
                   />
 
                   <p className="text-[11px] text-stone-600">
@@ -736,7 +736,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                         },
                       }))
                     }
-                    className="mt-0.5 h-4 w-4 rounded accent-orange-600"
+                    className="mt-0.5 h-4 w-4 rounded accent-[#065F46]"
                   />
                   <div>
                     <div className="text-sm font-bold text-stone-800">
@@ -792,7 +792,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                         },
                       }))
                     }
-                    className="mt-0.5 h-4 w-4 rounded accent-orange-600"
+                    className="mt-0.5 h-4 w-4 rounded accent-[#065F46]"
                   />
                   <div>
                     <div className="text-sm font-bold text-stone-800 flex items-center gap-1.5">
@@ -850,7 +850,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                         },
                       }))
                     }
-                    className="mt-0.5 h-4 w-4 rounded accent-orange-600"
+                    className="mt-0.5 h-4 w-4 rounded accent-[#065F46]"
                   />
                   <div>
                     <div className="text-sm font-bold text-stone-800 flex items-center gap-1.5">
@@ -908,7 +908,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                         },
                       }))
                     }
-                    className="mt-0.5 h-4 w-4 rounded accent-orange-600"
+                    className="mt-0.5 h-4 w-4 rounded accent-[#065F46]"
                   />
                   <div>
                     <div className="text-sm font-bold text-stone-800">
@@ -965,7 +965,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                         },
                       }))
                     }
-                    className="mt-0.5 h-4 w-4 rounded accent-orange-600"
+                    className="mt-0.5 h-4 w-4 rounded accent-[#065F46]"
                   />
                   <div>
                     <div className="text-sm font-bold text-stone-800">
@@ -991,7 +991,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                         },
                       }))
                     }
-                    className="mt-0.5 h-4 w-4 rounded accent-orange-600"
+                    className="mt-0.5 h-4 w-4 rounded accent-[#065F46]"
                   />
                   <div>
                     <div className="text-sm font-bold text-stone-800">
@@ -1013,7 +1013,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                       <Wrench className="h-3.5 w-3.5 text-stone-500" />
                       Architect & Plan Approvals
                     </span>
-                    <span className="font-mono-num text-xs font-bold text-orange-700">
+                    <span className="font-mono-num text-xs font-bold text-emerald-800">
                       {project.addOns.architectFeePercent}% (
                       {formatINRCompact(result.architectFee)})
                     </span>
@@ -1036,7 +1036,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                         },
                       }))
                     }
-                    className="w-full accent-orange-600 cursor-pointer"
+                    className="w-full accent-[#065F46] cursor-pointer"
                   />
                 </div>
 
@@ -1046,7 +1046,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                       <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
                       Extra Safety Buffer
                     </span>
-                    <span className="font-mono-num text-xs font-bold text-orange-700">
+                    <span className="font-mono-num text-xs font-bold text-emerald-800">
                       {project.addOns.contingencyPercent}% (
                       {formatINRCompact(result.contingencyFee)})
                     </span>
@@ -1069,7 +1069,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                         },
                       }))
                     }
-                    className="w-full accent-orange-600 cursor-pointer"
+                    className="w-full accent-[#065F46] cursor-pointer"
                   />
                 </div>
               </div>
@@ -1081,12 +1081,12 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
         <div className="lg:col-span-5 xl:col-span-4">
           <div className="sticky top-24 space-y-5">
             {/* Hero Budget Card */}
-            <div className="rounded-2xl bg-stone-900 p-6 text-white shadow-lg">
+            <div className="rounded-2xl bg-[#064E3B] p-6 text-white shadow-lg">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-stone-400">
                   Your Estimated Home Budget
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-orange-300">
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-amber-300">
                   <Clock className="h-3 w-3" />
                   ~{result.estimatedMonths} months to build
                 </span>
@@ -1102,7 +1102,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
               {/* Realistic Range */}
               <div className="mt-3 rounded-xl bg-white/8 px-3.5 py-2.5 text-xs text-stone-200">
                 <span className="text-stone-400">Expected budget range: </span>
-                <strong className="text-orange-300">
+                <strong className="text-amber-300">
                   {formatINRCompact(lowEstimate)} –{' '}
                   {formatINRCompact(highEstimate)}
                 </strong>
@@ -1140,7 +1140,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                 </div>
                 <div className="flex h-2 w-full overflow-hidden rounded-full bg-white/10">
                   <div
-                    className="bg-orange-500 transition-all duration-300"
+                    className="bg-amber-500 transition-all duration-300"
                     style={{ width: `${materialPct}%` }}
                   />
                   <div
@@ -1155,7 +1155,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                 <button
                   type="button"
                   onClick={onInitiateProject}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-teal-500 px-4 py-3 text-sm font-extrabold text-stone-950 shadow-sm hover:bg-teal-400 transition cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-sm font-extrabold text-stone-950 shadow-sm hover:bg-amber-300 transition cursor-pointer"
                 >
                   <Sparkles className="h-4 w-4" />
                   Initiate Project & Notify Builder
@@ -1166,7 +1166,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                     onClick={onDownloadPDF}
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15 transition cursor-pointer"
                   >
-                    <Download className="h-3.5 w-3.5 text-orange-300" />
+                    <Download className="h-3.5 w-3.5 text-amber-300" />
                     Download PDF
                   </button>
                   <button
@@ -1262,7 +1262,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
             <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-display text-sm font-bold text-stone-900 flex items-center gap-1.5">
-                  <Package className="h-4 w-4 text-orange-600" />
+                  <Package className="h-4 w-4 text-amber-600" />
                   Approx. Materials Needed
                 </h3>
               </div>

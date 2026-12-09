@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BuilderPortal } from './components/BuilderPortal';
 import { EstimatorTab } from './components/EstimatorTab';
-import { AppMode, AppTab, Header } from './components/Header';
+import { AppMode, AppTab, AppTheme, Header } from './components/Header';
 import { InitiateProjectModal } from './components/InitiateProjectModal';
 import { PaymentPlanTab } from './components/PaymentPlanTab';
 import { PrintSummary } from './components/PrintSummary';
@@ -12,6 +12,7 @@ import {
   createDefaultProject,
 } from './data/estimationData';
 import {
+  createDefaultProjectVendors,
   createSeedBuilderProjects,
   getRealisticStepWindow,
   PROJECT_LIFECYCLE_STEPS,
@@ -23,7 +24,9 @@ import {
   ProjectConfig,
   ProjectHealthStatus,
   ProjectRequest,
+  ProjectVendor,
   ResourceAllocationData,
+  VendorEngagementStatus,
 } from './types';
 import { calculateEstimate } from './utils/calculator';
 import { exportEstimateToCSV } from './utils/formatters';
@@ -128,6 +131,11 @@ function loadInitialRequests(): ProjectRequest[] {
               existingPayments.length > 0
                 ? existingPayments
                 : (seed?.paymentRequests ?? []),
+            vendors:
+              p.vendors && p.vendors.length > 0
+                ? p.vendors
+                : (seed?.vendors ??
+                  createDefaultProjectVendors(p.currentStepIndex)),
           };
         });
         const existingIds = new Set(hydrated.map((p) => p.id));
@@ -143,6 +151,22 @@ function loadInitialRequests(): ProjectRequest[] {
 
 export const App: React.FC = () => {
   const [mode, setMode] = useState<AppMode>('customer');
+  const [theme, setTheme] = useState<AppTheme>(() => {
+    try {
+      const saved = localStorage.getItem('nirmaanest_theme_v1') as AppTheme | null;
+      if (
+        saved === 'emerald' ||
+        saved === 'blueprint' ||
+        saved === 'indigo' ||
+        saved === 'terracotta'
+      ) {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'emerald';
+  });
   const [activeTab, setActiveTab] = useState<AppTab>('estimator');
   const [project, setProject] = useState<ProjectConfig>(loadInitialActive);
   const [requests, setRequests] =
@@ -157,6 +181,14 @@ export const App: React.FC = () => {
   const [builderName, setBuilderName] = useState(
     'CS Builders and Home Developers'
   );
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('nirmaanest_theme_v1', theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
 
   useEffect(() => {
     try {
@@ -209,6 +241,7 @@ export const App: React.FC = () => {
       stepDates: {
         0: { startDate: nowIso },
       },
+      vendors: createDefaultProjectVendors(0),
       customer,
       projectSnapshot: { ...project, addOns: { ...project.addOns } },
       estimateSnapshot: result,
@@ -369,8 +402,54 @@ export const App: React.FC = () => {
     );
   };
 
+  const handleUpdateVendorStatus = (
+    requestId: string,
+    vendorId: string,
+    status: VendorEngagementStatus
+  ) => {
+    setRequests((prev) =>
+      prev.map((r) =>
+        r.id === requestId
+          ? {
+              ...r,
+              vendors: (
+                r.vendors ?? createDefaultProjectVendors(r.currentStepIndex)
+              ).map((v) => (v.id === vendorId ? { ...v, status } : v)),
+            }
+          : r
+      )
+    );
+  };
+
+  const handleAddProjectVendor = (
+    requestId: string,
+    vendor: Omit<ProjectVendor, 'id'>
+  ) => {
+    const newVendor: ProjectVendor = {
+      ...vendor,
+      id: `ven-${Date.now()}`,
+    };
+    setRequests((prev) =>
+      prev.map((r) =>
+        r.id === requestId
+          ? {
+              ...r,
+              vendors: [
+                ...(r.vendors ??
+                  createDefaultProjectVendors(r.currentStepIndex)),
+                newVendor,
+              ],
+            }
+          : r
+      )
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-[#F8F7F4] blueprint-dots text-stone-900">
+    <div
+      data-theme={theme}
+      className="min-h-screen bg-[#FAF9F6] blueprint-dots text-[#14241E] transition-colors duration-200"
+    >
       <Header
         projectName={project.name}
         onProjectNameChange={(name) =>
@@ -378,6 +457,8 @@ export const App: React.FC = () => {
         }
         mode={mode}
         onModeChange={setMode}
+        theme={theme}
+        onThemeChange={setTheme}
         activeTab={activeTab}
         onTabChange={setActiveTab}
         hasActiveRequest={Boolean(activeRequest)}
@@ -404,6 +485,8 @@ export const App: React.FC = () => {
             onSaveResourceAllocation={handleSaveResourceAllocation}
             onSendPaymentRequest={handleSendPaymentRequest}
             onUpdatePaymentStatus={handleUpdatePaymentStatus}
+            onUpdateVendorStatus={handleUpdateVendorStatus}
+            onAddProjectVendor={handleAddProjectVendor}
             onBackToCustomer={() => setMode('customer')}
           />
         ) : (

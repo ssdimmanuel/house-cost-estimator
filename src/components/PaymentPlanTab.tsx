@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { Calendar, Clock, IndianRupee, Info, Sparkles } from 'lucide-react';
 import { CalculationResult } from '../types';
 import { formatINR, formatINRCompact } from '../utils/formatters';
@@ -20,7 +20,7 @@ export const PaymentPlanTab: React.FC<PaymentPlanTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Intro Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-200/70 bg-gradient-to-r from-orange-50/90 via-amber-50/60 to-white px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200/70 bg-gradient-to-r from-emerald-50/90 via-amber-50/50 to-white px-5 py-4">
         <div>
           <h1 className="font-display text-lg sm:text-xl font-extrabold text-stone-900">
             Stage-wise Payment Plan
@@ -41,7 +41,7 @@ export const PaymentPlanTab: React.FC<PaymentPlanTabProps> = ({
           <button
             type="button"
             onClick={onInitiateProject}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-orange-700 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#065F46] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#064E3B] transition cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Initiate Project & Notify Builder
@@ -53,7 +53,7 @@ export const PaymentPlanTab: React.FC<PaymentPlanTabProps> = ({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
           <div className="flex items-center gap-2 text-xs font-semibold text-stone-500">
-            <IndianRupee className="h-4 w-4 text-orange-600" />
+            <IndianRupee className="h-4 w-4 text-amber-600" />
             Total Estimated Budget
           </div>
           <div className="mt-2 font-display text-2xl font-extrabold text-stone-900">
@@ -109,7 +109,7 @@ export const PaymentPlanTab: React.FC<PaymentPlanTabProps> = ({
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-stone-900 font-mono-num text-xs font-bold text-white">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#064E3B] font-mono-num text-xs font-bold text-white">
                     0{stage.stageNumber}
                   </span>
                   <div className="min-w-0">
@@ -123,7 +123,7 @@ export const PaymentPlanTab: React.FC<PaymentPlanTabProps> = ({
                 </div>
 
                 <div className="text-right shrink-0">
-                  <div className="font-mono-num text-base font-extrabold text-orange-700">
+                  <div className="font-mono-num text-base font-extrabold text-emerald-800">
                     {formatINRCompact(stage.cost)}
                   </div>
                   <div className="font-mono-num text-[11px] text-stone-400">
@@ -152,7 +152,7 @@ export const PaymentPlanTab: React.FC<PaymentPlanTabProps> = ({
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-stone-100">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-orange-500 to-teal-600 transition-all duration-300"
+                    className="h-full rounded-full bg-gradient-to-r from-[#064E3B] to-[#D97706] transition-all duration-300"
                     style={{ width: `${cumulativePct}%` }}
                   />
                 </div>

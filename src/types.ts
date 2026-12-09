@@ -158,6 +158,19 @@ export interface ResourceAllocationData {
 
 export type ProjectHealthStatus = 'active' | 'delayed' | 'hold';
 
+export type VendorEngagementStatus = 'active' | 'scheduled' | 'completed';
+
+export interface ProjectVendor {
+  id: string;
+  category: string;
+  vendorName: string;
+  brands: string;
+  contactPerson: string;
+  phone: string;
+  rating?: number; // 1.0 to 5.0
+  status: VendorEngagementStatus;
+}
+
 export interface ProjectRequest {
   id: string;
   referenceCode: string;
@@ -171,6 +184,7 @@ export interface ProjectRequest {
   stepRatings?: Record<number, StepRating>;
   resourceAllocation?: ResourceAllocationData;
   paymentRequests?: PaymentRequestRecord[];
+  vendors?: ProjectVendor[];
   customer: CustomerDetails;
   projectSnapshot: ProjectConfig;
   estimateSnapshot: CalculationResult;

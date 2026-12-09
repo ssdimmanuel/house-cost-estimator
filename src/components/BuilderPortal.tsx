@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -7,8 +7,11 @@ import {
   Bell,
   Briefcase,
   Building2,
+  Calendar,
   CheckCircle2,
+  Clock,
   Compass,
+  Database,
   Eye,
   FileSpreadsheet,
   FolderKanban,
@@ -25,18 +28,33 @@ import {
   Save,
   Send,
   Star,
+  Store,
   TrendingUp,
   User,
   Users,
+  Video,
   Wallet,
   X,
 } from 'lucide-react';
+import { SiteCamModal } from './SiteCamModal';
+import {
+  fetchArchitectsFromDB,
+  fetchSiteEngineersFromDB,
+  fetchVendorsFromDB,
+  insertArchitectToDB,
+  insertSiteEngineerToDB,
+  insertVendorToDB,
+  isSupabaseConfigured,
+  updateVendorRatingInDB,
+} from '../lib/supabase';
 import { QUALITY_TIERS } from '../data/estimationData';
 import {
   BUILDER_ARCHITECTS,
   BUILDER_EMPLOYEES,
   BuilderEmployee,
+  createDefaultProjectVendors,
   formatShortDate,
+  getStepDisplayDates,
   getStepEstimatedCost,
   PROJECT_LIFECYCLE_STEPS,
 } from '../data/projectLifecycle';
@@ -45,7 +63,9 @@ import {
   PaymentRequestStatus,
   ProjectHealthStatus,
   ProjectRequest,
+  ProjectVendor,
   ResourceAllocationData,
+  VendorEngagementStatus,
 } from '../types';
 import {
   exportPaymentsToExcel,
@@ -76,6 +96,15 @@ interface BuilderPortalProps {
     requestId: string,
     paymentId: string,
     status: PaymentRequestStatus
+  ) => void;
+  onUpdateVendorStatus: (
+    requestId: string,
+    vendorId: string,
+    status: VendorEngagementStatus
+  ) => void;
+  onAddProjectVendor: (
+    requestId: string,
+    vendor: Omit<ProjectVendor, 'id'>
   ) => void;
   onBackToCustomer: () => void;
 }
@@ -124,12 +153,20 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
   onSaveResourceAllocation,
   onSendPaymentRequest,
   onUpdatePaymentStatus,
+  onUpdateVendorStatus,
+  onAddProjectVendor,
   onBackToCustomer,
 }) => {
   const [email, setEmail] = useState('admin@csbuilders.in');
   const [password, setPassword] = useState('••••••••');
   const [builderTab, setBuilderTab] = useState<
-    'dashboard' | 'projects' | 'payments' | 'requests' | 'engineers' | 'architects'
+    | 'dashboard'
+    | 'projects'
+    | 'payments'
+    | 'requests'
+    | 'engineers'
+    | 'architects'
+    | 'vendors'
   >('dashboard');
   const [healthFilter, setHealthFilter] = useState<'all' | ProjectHealthStatus>(
     'all'
@@ -138,12 +175,23 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
     'all' | PaymentRequestStatus
   >('all');
   const [modalProject, setModalProject] = useState<ProjectRequest | null>(null);
+  const [camModalProject, setCamModalProject] = useState<ProjectRequest | null>(
+    null
+  );
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [payAmount, setPayAmount] = useState<number>(0);
   const [payEmail, setPayEmail] = useState('');
   const [payReason, setPayReason] = useState(PAYMENT_REASONS[0]);
   const [payNote, setPayNote] = useState('');
   const [paymentSentToast, setPaymentSentToast] = useState(false);
+
+  // Add Vendor inline form state (Manage Project page)
+  const [showAddVendor, setShowAddVendor] = useState(false);
+  const [newVenCategory, setNewVenCategory] = useState('');
+  const [newVenName, setNewVenName] = useState('');
+  const [newVenBrands, setNewVenBrands] = useState('');
+  const [newVenContact, setNewVenContact] = useState('');
+  const [newVenPhone, setNewVenPhone] = useState('');
   const [employees, setEmployees] = useState<BuilderEmployee[]>(() => {
     try {
       const raw = localStorage.getItem('nirmaanest_builder_employees_v1');
@@ -168,6 +216,26 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
     }
     return BUILDER_ARCHITECTS;
   });
+  const [firmVendors, setFirmVendors] = useState<ProjectVendor[]>(() => {
+    try {
+      const raw = localStorage.getItem('nirmaanest_builder_vendors_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as ProjectVendor[];
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return createDefaultProjectVendors(4);
+  });
+  const [vendorCategoryFilter, setVendorCategoryFilter] = useState<string>('All');
+  const [showAddFirmVendor, setShowAddFirmVendor] = useState(false);
+  const [firmVenCategory, setFirmVenCategory] = useState('');
+  const [firmVenName, setFirmVenName] = useState('');
+  const [firmVenBrands, setFirmVenBrands] = useState('');
+  const [firmVenContact, setFirmVenContact] = useState('');
+  const [firmVenPhone, setFirmVenPhone] = useState('');
+  const [firmVenRating, setFirmVenRating] = useState<number>(4.5);
   const [showAddEngineer, setShowAddEngineer] = useState(false);
   const [newEmpName, setNewEmpName] = useState('');
   const [newEmpRole, setNewEmpRole] = useState('Civil Site Engineer');
@@ -179,11 +247,45 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
   const [newArchRole, setNewArchRole] = useState('Residential Architect (B.Arch)');
   const [newArchExp, setNewArchExp] = useState(6);
   const [newArchPhone, setNewArchPhone] = useState('');
+  const [dbStatus, setDbStatus] = useState<'local' | 'syncing' | 'connected' | 'error'>(
+    isSupabaseConfigured ? 'syncing' : 'local'
+  );
 
   const [selectedId, setSelectedId] = useState<string | null>(
     requests[0]?.id ?? null
   );
+  const [viewedStepIndex, setViewedStepIndex] = useState<number>(
+    requests[0]?.currentStepIndex ?? 0
+  );
   const [noteDraft, setNoteDraft] = useState('');
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    setDbStatus('syncing');
+    Promise.all([
+      fetchSiteEngineersFromDB(),
+      fetchArchitectsFromDB(),
+      fetchVendorsFromDB(),
+    ])
+      .then(([dbEngineers, dbArchitects, dbVendors]) => {
+        if (cancelled) return;
+        if (dbEngineers && dbArchitects) {
+          if (dbEngineers.length > 0) setEmployees(dbEngineers);
+          if (dbArchitects.length > 0) setArchitects(dbArchitects);
+          if (dbVendors && dbVendors.length > 0) setFirmVendors(dbVendors);
+          setDbStatus('connected');
+        } else {
+          setDbStatus('error');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setDbStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -207,6 +309,17 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
     }
   }, [architects]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'nirmaanest_builder_vendors_v1',
+        JSON.stringify(firmVendors)
+      );
+    } catch {
+      // ignore
+    }
+  }, [firmVendors]);
+
   // Resource allocation form state (Step 04)
   const [engineerName, setEngineerName] = useState('');
   const [engineerPhone, setEngineerPhone] = useState('');
@@ -226,8 +339,9 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
     setArchitectName(alloc?.architectName ?? '');
     setArchitectPhone(alloc?.architectPhone ?? '');
     setWorkersCount(alloc?.workersCount ?? 10);
+    setViewedStepIndex(activeReqForSync.currentStepIndex);
     setAllocationSavedMsg(false);
-  }, [activeReqForSync?.id]);
+  }, [activeReqForSync?.id, activeReqForSync?.currentStepIndex]);
 
   if (!isLoggedIn) {
     const handleSignIn = (e: React.FormEvent) => {
@@ -238,7 +352,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
     return (
       <div className="mx-auto max-w-md py-8">
         <div className="rounded-2xl border border-stone-200 bg-white p-6 sm:p-8 shadow-sm">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-900 text-orange-400 mb-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#064E3B] text-amber-300 mb-4">
             <HardHat className="h-6 w-6" />
           </div>
           <h1 className="font-display text-xl font-extrabold text-stone-900">
@@ -250,8 +364,8 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
           </p>
 
           {requests.length > 0 && (
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3.5 py-2.5 text-xs font-semibold text-orange-800">
-              <Bell className="h-4 w-4 shrink-0 text-orange-600" />
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+              <Bell className="h-4 w-4 shrink-0 text-amber-600" />
               <span>
                 You have {requests.length} customer project request
                 {requests.length > 1 ? 's' : ''} waiting!
@@ -268,7 +382,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                 type="text"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm text-stone-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -282,7 +396,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-xl border border-stone-200 bg-stone-50 py-2.5 pl-9 pr-3.5 text-sm text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-stone-200 bg-stone-50 py-2.5 pl-9 pr-3.5 text-sm text-stone-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
                 />
               </div>
               <p className="mt-1 text-[11px] text-stone-400">
@@ -293,7 +407,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-stone-900 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-stone-800 transition cursor-pointer"
+              className="w-full rounded-xl bg-[#064E3B] py-2.5 text-sm font-bold text-white shadow-xs hover:bg-[#053D2E] transition cursor-pointer"
             >
               Sign In to Builder Portal
             </button>
@@ -323,11 +437,11 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
     }
   };
 
-  const handleAddEmployee = (e: React.FormEvent) => {
+  const handleAddEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newEmpName.trim() || !newEmpPhone.trim()) return;
     const created: BuilderEmployee = {
-      id: `emp-${Date.now().toString().slice(-3)}`,
+      id: `emp-${Date.now().toString().slice(-4)}`,
       name: newEmpName.trim(),
       role: newEmpRole.trim() || 'Civil Site Engineer',
       experienceYears: Math.max(1, newEmpExp),
@@ -338,15 +452,19 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
     setNewEmpPhone('');
     setNewEmpExp(5);
     setShowAddEngineer(false);
+    if (isSupabaseConfigured) {
+      const ok = await insertSiteEngineerToDB(created);
+      setDbStatus(ok ? 'connected' : 'error');
+    }
   };
 
-  const handleAddArchitect = (e: React.FormEvent) => {
+  const handleAddArchitect = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newArchName.trim() || !newArchPhone.trim()) return;
     const rawName = newArchName.trim();
     const formattedName = rawName.startsWith('Ar.') ? rawName : `Ar. ${rawName}`;
     const created: BuilderEmployee = {
-      id: `arc-${Date.now().toString().slice(-3)}`,
+      id: `arc-${Date.now().toString().slice(-4)}`,
       name: formattedName,
       role: newArchRole.trim() || 'Residential Architect (B.Arch)',
       experienceYears: Math.max(1, newArchExp),
@@ -357,15 +475,55 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
     setNewArchPhone('');
     setNewArchExp(6);
     setShowAddArchitect(false);
+    if (isSupabaseConfigured) {
+      const ok = await insertArchitectToDB(created);
+      setDbStatus(ok ? 'connected' : 'error');
+    }
+  };
+
+  const handleAddFirmVendor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!firmVenCategory.trim() || !firmVenName.trim() || !firmVenPhone.trim())
+      return;
+    const created: ProjectVendor = {
+      id: `ven-${Date.now().toString().slice(-4)}`,
+      category: firmVenCategory.trim(),
+      vendorName: firmVenName.trim(),
+      brands: firmVenBrands.trim() || 'Standard Supply',
+      contactPerson: firmVenContact.trim() || 'Sales Desk',
+      phone: firmVenPhone.trim(),
+      rating: firmVenRating,
+      status: 'active',
+    };
+    setFirmVendors((prev) => [created, ...prev]);
+    setFirmVenCategory('');
+    setFirmVenName('');
+    setFirmVenBrands('');
+    setFirmVenContact('');
+    setFirmVenPhone('');
+    setFirmVenRating(4.5);
+    setShowAddFirmVendor(false);
+    if (isSupabaseConfigured) {
+      await insertVendorToDB(created);
+    }
+  };
+
+  const handleRateFirmVendor = async (vendorId: string, stars: number) => {
+    setFirmVendors((prev) =>
+      prev.map((v) => (v.id === vendorId ? { ...v, rating: stars } : v))
+    );
+    if (isSupabaseConfigured) {
+      await updateVendorRatingInDB(vendorId, stars);
+    }
   };
 
   return (
     <div className="space-y-6">
       {/* Builder Dashboard Header */}
-      <div className="rounded-2xl bg-stone-900 px-6 pt-5 pb-0 text-white shadow-md overflow-hidden">
+      <div className="rounded-2xl bg-[#064E3B] px-6 pt-5 pb-0 text-white shadow-md overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-600 text-white">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#065F46] text-white">
               <HardHat className="h-5 w-5" />
             </div>
             <div>
@@ -374,7 +532,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                   {builderName}
                 </h1>
                 {unreadCount > 0 && (
-                  <span className="rounded-full bg-orange-500 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                  <span className="rounded-full bg-amber-500 px-2.5 py-0.5 text-[11px] font-bold text-white">
                     {unreadCount} New Request{unreadCount > 1 ? 's' : ''}
                   </span>
                 )}
@@ -412,7 +570,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
             onClick={() => setBuilderTab('dashboard')}
             className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
               builderTab === 'dashboard'
-                ? 'border-orange-500 text-white'
+                ? 'border-amber-500 text-white'
                 : 'border-transparent text-stone-400 hover:text-stone-200'
             }`}
           >
@@ -424,7 +582,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
             onClick={() => setBuilderTab('projects')}
             className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
               builderTab === 'projects' || builderTab === 'requests'
-                ? 'border-orange-500 text-white'
+                ? 'border-amber-500 text-white'
                 : 'border-transparent text-stone-400 hover:text-stone-200'
             }`}
           >
@@ -439,7 +597,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
             onClick={() => setBuilderTab('payments')}
             className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
               builderTab === 'payments'
-                ? 'border-orange-500 text-white'
+                ? 'border-amber-500 text-white'
                 : 'border-transparent text-stone-400 hover:text-stone-200'
             }`}
           >
@@ -457,7 +615,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
             onClick={() => setBuilderTab('engineers')}
             className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
               builderTab === 'engineers'
-                ? 'border-orange-500 text-white'
+                ? 'border-amber-500 text-white'
                 : 'border-transparent text-stone-400 hover:text-stone-200'
             }`}
           >
@@ -472,7 +630,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
             onClick={() => setBuilderTab('architects')}
             className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
               builderTab === 'architects'
-                ? 'border-orange-500 text-white'
+                ? 'border-amber-500 text-white'
                 : 'border-transparent text-stone-400 hover:text-stone-200'
             }`}
           >
@@ -480,6 +638,21 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
             <span>Architects</span>
             <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
               {architects.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setBuilderTab('vendors')}
+            className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
+              builderTab === 'vendors'
+                ? 'border-amber-500 text-white'
+                : 'border-transparent text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            <Store className="h-4 w-4" />
+            <span>Vendors</span>
+            <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
+              {firmVendors.length}
             </span>
           </button>
         </nav>
@@ -570,11 +743,11 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                     setHealthFilter('all');
                     setBuilderTab('projects');
                   }}
-                  className="rounded-2xl border border-stone-900 bg-stone-900 p-4 text-left text-white shadow-sm hover:bg-stone-800 transition cursor-pointer"
+                  className="rounded-2xl border border-[#064E3B] bg-[#064E3B] p-4 text-left text-white shadow-sm hover:bg-[#053D2E] transition cursor-pointer"
                 >
                   <div className="flex items-center justify-between text-xs font-semibold">
                     <span className="text-stone-300">Total Projects</span>
-                    <Building2 className="h-4 w-4 text-orange-400" />
+                    <Building2 className="h-4 w-4 text-amber-300" />
                   </div>
                   <div className="mt-2 font-mono-num text-2xl font-extrabold">
                     {totalCount}
@@ -610,13 +783,13 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                     setHealthFilter('delayed');
                     setBuilderTab('projects');
                   }}
-                  className="rounded-2xl border border-stone-200 bg-white p-4 text-left hover:border-orange-400 hover:bg-orange-50/40 transition cursor-pointer"
+                  className="rounded-2xl border border-stone-200 bg-white p-4 text-left hover:border-amber-400 hover:bg-amber-50/40 transition cursor-pointer"
                 >
                   <div className="flex items-center justify-between text-xs font-semibold text-stone-500">
                     <span>Delayed</span>
-                    <AlertTriangle className="h-4 w-4 text-orange-600" />
+                    <AlertTriangle className="h-4 w-4 text-amber-600" />
                   </div>
-                  <div className="mt-2 font-mono-num text-2xl font-extrabold text-orange-700">
+                  <div className="mt-2 font-mono-num text-2xl font-extrabold text-emerald-800">
                     {delayedList.length}
                   </div>
                   <div className="mt-0.5 text-[11px] text-stone-500">
@@ -659,7 +832,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                       Active ({activeList.length})
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-full bg-orange-600" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#065F46]" />
                       Delayed ({delayedList.length})
                     </span>
                     <span className="inline-flex items-center gap-1.5">
@@ -742,9 +915,9 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                 <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-xs">
                   <div className="flex items-center justify-between text-xs font-semibold text-stone-500">
                     <span>Pending Receivables</span>
-                    <TrendingUp className="h-4 w-4 text-orange-600" />
+                    <TrendingUp className="h-4 w-4 text-amber-600" />
                   </div>
-                  <div className="mt-2 font-mono-num text-xl font-extrabold text-orange-700">
+                  <div className="mt-2 font-mono-num text-xl font-extrabold text-emerald-800">
                     {formatINRCompact(totalPending)}
                   </div>
                   <div className="mt-0.5 text-[11px] text-stone-500">
@@ -825,7 +998,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                     onClick={() => setHealthFilter(f.id)}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
                       healthFilter === f.id
-                        ? 'bg-stone-900 text-white'
+                        ? 'bg-[#064E3B] text-white'
                         : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
                     }`}
                   >
@@ -865,7 +1038,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                           <td className="py-3 pl-5 pr-3">
                             <div className="flex items-center gap-1.5 font-bold text-stone-900">
                               {!proj.builderRead && (
-                                <span className="rounded-full bg-orange-600 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                                <span className="rounded-full bg-[#065F46] px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
                                   New
                                 </span>
                               )}
@@ -920,7 +1093,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                                   handleSelectRequest(proj);
                                   setBuilderTab('requests');
                                 }}
-                                className="inline-flex items-center gap-1 rounded-lg bg-orange-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-orange-700 transition cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#065F46] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#064E3B] transition cursor-pointer"
                               >
                                 Manage
                               </button>
@@ -1022,7 +1195,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                       onClick={() => setPaymentStatusFilter(f.id)}
                       className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
                         paymentStatusFilter === f.id
-                          ? 'bg-stone-900 text-white'
+                          ? 'bg-[#064E3B] text-white'
                           : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
                       }`}
                     >
@@ -1143,13 +1316,312 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
             </div>
           </div>
         );
+      })() : builderTab === 'vendors' ? (() => {
+        const categories = [
+          'All',
+          ...Array.from(new Set(firmVendors.map((v) => v.category))),
+        ];
+        const filteredVendors =
+          vendorCategoryFilter === 'All'
+            ? firmVendors
+            : firmVendors.filter((v) => v.category === vendorCategoryFilter);
+
+        return (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display text-base font-bold text-stone-900">
+                    Firm Vendors & Suppliers Directory ({filteredVendors.length})
+                  </h2>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                      dbStatus === 'connected'
+                        ? 'bg-green-100 text-green-800'
+                        : dbStatus === 'error'
+                          ? 'bg-red-100 text-red-700'
+                          : 'bg-stone-100 text-stone-600'
+                    }`}
+                  >
+                    <Database className="h-3 w-3" />
+                    {dbStatus === 'connected'
+                      ? 'Supabase DB Synced'
+                      : dbStatus === 'syncing'
+                        ? 'Syncing Supabase…'
+                        : dbStatus === 'error'
+                          ? 'Supabase Error (Local fallback)'
+                          : 'Local Storage'}
+                  </span>
+                </div>
+                <p className="text-xs text-stone-500">
+                  Approved material suppliers for Cement & Sand, Steel, Tiles,
+                  Paint, UPVC Windows, Doors, Grill & more
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddFirmVendor((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#065F46] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#064E3B] transition cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Vendor
+              </button>
+            </div>
+
+            {/* Category Filter Pills */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setVendorCategoryFilter(cat)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    vendorCategoryFilter === cat
+                      ? 'bg-[#064E3B] text-white'
+                      : 'border border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            {showAddFirmVendor && (
+              <form
+                onSubmit={handleAddFirmVendor}
+                className="rounded-2xl border border-amber-200 bg-amber-50/40 p-5 shadow-xs space-y-3.5"
+              >
+                <h3 className="font-display text-sm font-bold text-stone-900">
+                  Add New Vendor to Firm Directory
+                </h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    required
+                    value={firmVenCategory}
+                    onChange={(e) => setFirmVenCategory(e.target.value)}
+                    placeholder="Category (e.g., Cement & Sand, Steel) *"
+                    className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-900 focus:border-emerald-700 focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={firmVenName}
+                    onChange={(e) => setFirmVenName(e.target.value)}
+                    placeholder="Vendor / Supplier Name *"
+                    className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-900 focus:border-emerald-700 focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={firmVenBrands}
+                    onChange={(e) => setFirmVenBrands(e.target.value)}
+                    placeholder="Brands / Specialty"
+                    className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
+                  />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                  <input
+                    type="text"
+                    value={firmVenContact}
+                    onChange={(e) => setFirmVenContact(e.target.value)}
+                    placeholder="Contact Person"
+                    className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    value={firmVenPhone}
+                    onChange={(e) => setFirmVenPhone(e.target.value)}
+                    placeholder="Phone Number *"
+                    className="rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono-num text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
+                  />
+                  <select
+                    value={firmVenRating}
+                    onChange={(e) => setFirmVenRating(Number(e.target.value))}
+                    aria-label="Vendor Rating"
+                    className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-900 focus:border-emerald-700 focus:outline-none cursor-pointer"
+                  >
+                    <option value={5}>5.0 ★ (Top Rated)</option>
+                    <option value={4.5}>4.5 ★ (Very Good)</option>
+                    <option value={4}>4.0 ★ (Good)</option>
+                    <option value={3.5}>3.5 ★ (Average)</option>
+                    <option value={3}>3.0 ★ (Fair)</option>
+                  </select>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddFirmVendor(false)}
+                      className="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-semibold text-stone-600 hover:bg-stone-50 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-bold text-white hover:bg-[#053D2E] cursor-pointer"
+                    >
+                      Save Vendor
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {filteredVendors.map((ven) => {
+                const supplyingProjects = requests.filter((r) => {
+                  if (r.status === 'completed') return false;
+                  const list =
+                    r.vendors && r.vendors.length > 0
+                      ? r.vendors
+                      : createDefaultProjectVendors(r.currentStepIndex);
+                  return list.some(
+                    (pv) =>
+                      pv.vendorName === ven.vendorName && pv.status === 'active'
+                  );
+                });
+                const isSupplying = supplyingProjects.length > 0;
+
+                return (
+                  <div
+                    key={ven.id}
+                    className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1 text-[10px] font-bold uppercase text-amber-900">
+                          {ven.category}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                            isSupplying
+                              ? 'bg-green-100 text-green-800'
+                              : 'bg-stone-100 text-stone-600'
+                          }`}
+                        >
+                          {isSupplying ? 'Active Supply' : 'On Standby'}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-3 font-display text-sm font-bold text-stone-900">
+                        {ven.vendorName}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-stone-500">
+                        {ven.brands}
+                      </p>
+
+                      {/* Vendor 5-Star Rating (clickable to update live in Supabase) */}
+                      <div className="mt-2.5 flex items-center gap-1.5">
+                        <div className="flex items-center gap-0.5">
+                          {[1, 2, 3, 4, 5].map((star) => {
+                            const score = ven.rating ?? 4.5;
+                            const filled = star <= Math.round(score);
+                            return (
+                              <button
+                                key={star}
+                                type="button"
+                                onClick={() =>
+                                  handleRateFirmVendor(ven.id, star)
+                                }
+                                title={`Set rating to ${star}.0 / 5`}
+                                aria-label={`Rate ${ven.vendorName} ${star} stars`}
+                                className="p-0.5 transition-transform hover:scale-110 cursor-pointer"
+                              >
+                                <Star
+                                  className={`h-3.5 w-3.5 ${
+                                    filled
+                                      ? 'fill-amber-400 text-amber-500'
+                                      : 'text-stone-300'
+                                  }`}
+                                />
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <span className="font-mono-num text-xs font-bold text-stone-800">
+                          {(ven.rating ?? 4.5).toFixed(1)}
+                        </span>
+                        <span className="text-[10px] text-stone-400">/ 5</span>
+                      </div>
+
+                      <div className="mt-3 space-y-1.5 text-xs text-stone-600">
+                        <div className="flex items-center gap-2">
+                          <User className="h-3.5 w-3.5 text-stone-400 shrink-0" />
+                          <span>{ven.contactPerson}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Phone className="h-3.5 w-3.5 text-stone-400 shrink-0" />
+                          <span className="font-mono-num font-semibold text-stone-800">
+                            {ven.phone}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Active Projects Count & Leaf Green Bars */}
+                    <div className="mt-4 border-t border-stone-100 pt-3.5">
+                      <div className="flex items-center justify-between text-[11px] mb-2">
+                        <span className="font-semibold text-stone-600">
+                          Active Projects
+                        </span>
+                        <span className="font-mono-num font-bold text-stone-900">
+                          {supplyingProjects.length}
+                        </span>
+                      </div>
+
+                      {isSupplying ? (
+                        <div className="flex items-center gap-1.5">
+                          {supplyingProjects.map((proj) => (
+                            <button
+                              key={proj.id}
+                              type="button"
+                              onClick={() => {
+                                handleSelectRequest(proj);
+                                setBuilderTab('requests');
+                              }}
+                              title={
+                                proj.projectSnapshot.name || proj.referenceCode
+                              }
+                              className="h-2.5 flex-1 max-w-12 rounded-full bg-[#4E9F3D] hover:bg-[#3E8E2F] transition cursor-pointer"
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="h-2.5 w-12 rounded-full bg-stone-100" />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
       })() : builderTab === 'architects' ? (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
             <div>
-              <h2 className="font-display text-base font-bold text-stone-900">
-                Firm Architects Directory ({architects.length})
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-base font-bold text-stone-900">
+                  Firm Architects Directory ({architects.length})
+                </h2>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                    dbStatus === 'connected'
+                      ? 'bg-green-100 text-green-800'
+                      : dbStatus === 'error'
+                        ? 'bg-red-100 text-red-700'
+                        : 'bg-stone-100 text-stone-600'
+                  }`}
+                >
+                  <Database className="h-3 w-3" />
+                  {dbStatus === 'connected'
+                    ? 'Supabase DB Synced'
+                    : dbStatus === 'syncing'
+                      ? 'Syncing Supabase…'
+                      : dbStatus === 'error'
+                        ? 'Supabase Error (Local fallback)'
+                        : 'Local Storage (Add .env for Supabase)'}
+                </span>
+              </div>
               <p className="text-xs text-stone-500">
                 All residential architects available for design, drawings &
                 municipal approvals
@@ -1158,7 +1630,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
             <button
               type="button"
               onClick={() => setShowAddArchitect((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-orange-700 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#065F46] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#064E3B] transition cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               Add Architect
@@ -1168,7 +1640,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
           {showAddArchitect && (
             <form
               onSubmit={handleAddArchitect}
-              className="rounded-2xl border border-orange-200 bg-orange-50/40 p-5 shadow-xs space-y-4"
+              className="rounded-2xl border border-amber-200 bg-amber-50/40 p-5 shadow-xs space-y-4"
             >
               <h3 className="font-display text-sm font-bold text-stone-900">
                 Add New Architect to Firm Panel
@@ -1180,14 +1652,14 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                   value={newArchName}
                   onChange={(e) => setNewArchName(e.target.value)}
                   placeholder="Full Name *"
-                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-900 focus:border-orange-500 focus:outline-none"
+                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-900 focus:border-emerald-700 focus:outline-none"
                 />
                 <input
                   type="text"
                   value={newArchRole}
                   onChange={(e) => setNewArchRole(e.target.value)}
                   placeholder="Specialization"
-                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-900 focus:border-orange-500 focus:outline-none"
+                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
                 />
                 <input
                   type="tel"
@@ -1195,7 +1667,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                   value={newArchPhone}
                   onChange={(e) => setNewArchPhone(e.target.value)}
                   placeholder="Phone Number *"
-                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono-num text-xs text-stone-900 focus:border-orange-500 focus:outline-none"
+                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono-num text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
                 />
                 <input
                   type="number"
@@ -1204,7 +1676,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                   value={newArchExp}
                   onChange={(e) => setNewArchExp(Number(e.target.value))}
                   placeholder="Exp (yrs)"
-                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono-num text-xs text-stone-900 focus:border-orange-500 focus:outline-none"
+                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono-num text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
                 />
               </div>
               <div className="flex justify-end gap-2">
@@ -1217,7 +1689,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-bold text-white hover:bg-stone-800 cursor-pointer"
+                  className="rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-bold text-white hover:bg-[#053D2E] cursor-pointer"
                 >
                   Save Architect
                 </button>
@@ -1264,7 +1736,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                           isAssigned
-                            ? 'bg-orange-100 text-orange-800'
+                            ? 'bg-amber-100 text-amber-900'
                             : 'bg-teal-100 text-teal-800'
                         }`}
                       >
@@ -1336,9 +1808,29 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-xs">
             <div>
-              <h2 className="font-display text-base font-bold text-stone-900">
-                Firm Site Engineers Directory ({employees.length})
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-base font-bold text-stone-900">
+                  Firm Site Engineers Directory ({employees.length})
+                </h2>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                    dbStatus === 'connected'
+                      ? 'bg-green-100 text-green-800'
+                      : dbStatus === 'error'
+                        ? 'bg-red-100 text-red-700'
+                        : 'bg-stone-100 text-stone-600'
+                  }`}
+                >
+                  <Database className="h-3 w-3" />
+                  {dbStatus === 'connected'
+                    ? 'Supabase DB Synced'
+                    : dbStatus === 'syncing'
+                      ? 'Syncing Supabase…'
+                      : dbStatus === 'error'
+                        ? 'Supabase Error (Local fallback)'
+                        : 'Local Storage (Add .env for Supabase)'}
+                </span>
+              </div>
               <p className="text-xs text-stone-500">
                 All civil site engineers available for allocation on customer
                 projects
@@ -1347,7 +1839,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
             <button
               type="button"
               onClick={() => setShowAddEngineer((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-orange-700 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#065F46] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#064E3B] transition cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               Add Site Engineer
@@ -1357,7 +1849,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
           {showAddEngineer && (
             <form
               onSubmit={handleAddEmployee}
-              className="rounded-2xl border border-orange-200 bg-orange-50/40 p-5 shadow-xs space-y-4"
+              className="rounded-2xl border border-amber-200 bg-amber-50/40 p-5 shadow-xs space-y-4"
             >
               <h3 className="font-display text-sm font-bold text-stone-900">
                 Add New Site Engineer to Employee DB
@@ -1369,14 +1861,14 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                   value={newEmpName}
                   onChange={(e) => setNewEmpName(e.target.value)}
                   placeholder="Full Name *"
-                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-900 focus:border-orange-500 focus:outline-none"
+                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-900 focus:border-emerald-700 focus:outline-none"
                 />
                 <input
                   type="text"
                   value={newEmpRole}
                   onChange={(e) => setNewEmpRole(e.target.value)}
                   placeholder="Role / Specialization"
-                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-900 focus:border-orange-500 focus:outline-none"
+                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
                 />
                 <input
                   type="tel"
@@ -1384,7 +1876,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                   value={newEmpPhone}
                   onChange={(e) => setNewEmpPhone(e.target.value)}
                   placeholder="Phone Number *"
-                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono-num text-xs text-stone-900 focus:border-orange-500 focus:outline-none"
+                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono-num text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
                 />
                 <input
                   type="number"
@@ -1393,7 +1885,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                   value={newEmpExp}
                   onChange={(e) => setNewEmpExp(Number(e.target.value))}
                   placeholder="Exp (yrs)"
-                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono-num text-xs text-stone-900 focus:border-orange-500 focus:outline-none"
+                  className="rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono-num text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
                 />
               </div>
               <div className="flex justify-end gap-2">
@@ -1406,7 +1898,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-stone-900 px-4 py-2 text-xs font-bold text-white hover:bg-stone-800 cursor-pointer"
+                  className="rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-bold text-white hover:bg-[#053D2E] cursor-pointer"
                 >
                   Save Engineer
                 </button>
@@ -1452,7 +1944,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                           isAssigned
-                            ? 'bg-orange-100 text-orange-800'
+                            ? 'bg-amber-100 text-amber-900'
                             : 'bg-teal-100 text-teal-800'
                         }`}
                       >
@@ -1534,7 +2026,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
           <button
             type="button"
             onClick={onBackToCustomer}
-            className="mt-4 rounded-xl bg-orange-600 px-4 py-2 text-xs font-bold text-white hover:bg-orange-700 transition cursor-pointer"
+            className="mt-4 rounded-xl bg-[#065F46] px-4 py-2 text-xs font-bold text-white hover:bg-[#064E3B] transition cursor-pointer"
           >
             Go to Customer Estimator
           </button>
@@ -1553,13 +2045,33 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
             </button>
 
             {selectedRequest && (
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {paymentSentToast && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-3 py-1 text-xs font-bold text-teal-800">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Payment request sent!
                   </span>
                 )}
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                    selectedRequest.customer.siteAddress || 'India'
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-bold text-stone-800 shadow-2xs hover:bg-stone-50 hover:border-stone-300 transition"
+                  title={`Open ${selectedRequest.customer.siteAddress} in Google Maps`}
+                >
+                  <MapPin className="h-3.5 w-3.5 text-amber-600" />
+                  Location
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setCamModalProject(selectedRequest)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#064E3B] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#053D2E] transition cursor-pointer"
+                >
+                  <Video className="h-3.5 w-3.5 text-red-400" />
+                  View Project CAM
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -1624,7 +2136,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                     </h2>
                   </div>
                   <div className="text-right">
-                    <div className="font-display text-xl font-extrabold text-orange-700">
+                    <div className="font-display text-xl font-extrabold text-emerald-800">
                       {formatINRCompact(
                         selectedRequest.estimateSnapshot.grandTotal
                       )}
@@ -1741,7 +2253,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                                   ? h === 'active'
                                     ? 'bg-[#4E9F3D] text-white'
                                     : h === 'delayed'
-                                      ? 'bg-orange-600 text-white'
+                                      ? 'bg-[#065F46] text-white'
                                       : 'bg-stone-700 text-white'
                                   : 'text-stone-600 hover:text-stone-900'
                               }`}
@@ -1754,7 +2266,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5 mb-4">
+                  <div className="flex flex-wrap items-center gap-1.5 mb-3">
                     {PROJECT_LIFECYCLE_STEPS.map((step) => {
                       const isDone =
                         step.index < selectedRequest.currentStepIndex ||
@@ -1762,37 +2274,202 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                       const isCurr =
                         step.index === selectedRequest.currentStepIndex &&
                         selectedRequest.status !== 'completed';
+                      const isViewing = viewedStepIndex === step.index;
                       return (
                         <button
                           key={step.id}
                           type="button"
-                          onClick={() =>
-                            onUpdateStep(
-                              selectedRequest.id,
-                              step.index,
-                              noteDraft
-                            )
+                          onClick={() => setViewedStepIndex(step.index)}
+                          title={
+                            isDone
+                              ? 'Completed (Locked) — click to view details'
+                              : isCurr
+                                ? 'Current active step'
+                                : 'Upcoming step — click to preview details'
                           }
-                          className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
                             isCurr
-                              ? 'bg-orange-600 text-white shadow-xs'
+                              ? 'bg-[#065F46] text-white shadow-xs'
                               : isDone
-                                ? 'bg-teal-50 text-teal-800 border border-teal-200'
+                                ? 'bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100/70'
                                 : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                          }`}
+                          } ${isViewing ? 'ring-2 ring-amber-500 ring-offset-1' : ''}`}
                         >
-                          {step.index + 1}. {step.title.split(' ')[0]}
+                          {isDone && (
+                            <Lock className="h-2.5 w-2.5 text-teal-600 shrink-0" />
+                          )}
+                          <span>
+                            {step.index + 1}. {step.title.split(' ')[0]}
+                          </span>
                         </button>
                       );
                     })}
                   </div>
 
+                  {/* Read-only Step Details Panel when viewing a Completed or Upcoming Step */}
+                  {(() => {
+                    const inspectedStep =
+                      PROJECT_LIFECYCLE_STEPS[viewedStepIndex];
+                    if (
+                      !inspectedStep ||
+                      (viewedStepIndex === selectedRequest.currentStepIndex &&
+                        selectedRequest.status !== 'completed')
+                    ) {
+                      return null;
+                    }
+                    const isDone =
+                      inspectedStep.index < selectedRequest.currentStepIndex ||
+                      selectedRequest.status === 'completed';
+                    const dates = getStepDisplayDates(
+                      selectedRequest,
+                      inspectedStep.index
+                    );
+                    const stepCost = getStepEstimatedCost(
+                      inspectedStep,
+                      selectedRequest.estimateSnapshot
+                    );
+                    const rating =
+                      selectedRequest.stepRatings?.[inspectedStep.index];
+
+                    return (
+                      <div
+                        className={`mb-4 rounded-2xl border p-4 text-xs ${
+                          isDone
+                            ? 'border-teal-200 bg-teal-50/40'
+                            : 'border-stone-200 bg-stone-50/70'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono-num text-[10px] font-bold text-stone-400">
+                                STEP 0{inspectedStep.index + 1}
+                              </span>
+                              <h4 className="font-display text-sm font-bold text-stone-900">
+                                {inspectedStep.title}
+                              </h4>
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                  isDone
+                                    ? 'bg-teal-100 text-teal-800'
+                                    : 'bg-stone-200 text-stone-600'
+                                }`}
+                              >
+                                {isDone && <Lock className="h-2.5 w-2.5" />}
+                                {isDone ? 'Completed · Locked' : 'Upcoming'}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-stone-600">
+                              {inspectedStep.description}
+                            </p>
+                          </div>
+
+                          {selectedRequest.status !== 'completed' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setViewedStepIndex(
+                                  selectedRequest.currentStepIndex
+                                )
+                              }
+                              className="shrink-0 text-[11px] font-bold text-emerald-800 hover:underline cursor-pointer"
+                            >
+                              Return to Current Step →
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Dates & Stage Cost */}
+                        <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
+                          <span className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2.5 py-1 font-mono-num text-stone-700">
+                            <Calendar className="h-3 w-3 text-stone-400" />
+                            {dates.isEstimatedStart ? 'Est. Start:' : 'Start:'}{' '}
+                            <strong>{dates.startDateLabel}</strong>
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2.5 py-1 font-mono-num text-stone-700">
+                            <CheckCircle2 className="h-3 w-3 text-teal-600" />
+                            {dates.isEstimatedEnd ? 'Est. End:' : 'End:'}{' '}
+                            <strong>{dates.endDateLabel}</strong>
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2.5 py-1 font-mono-num text-stone-700">
+                            <Clock className="h-3 w-3 text-amber-600" />
+                            {dates.durationDays}{' '}
+                            {dates.durationDays === 1 ? 'day' : 'days'}
+                          </span>
+                          {stepCost && (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-white border border-stone-200 px-2.5 py-1 font-mono-num font-bold text-emerald-800">
+                              Est. {formatINRCompact(stepCost)}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Read-only Step 04 Allocation Recap */}
+                        {inspectedStep.id === 'resource_allocation' &&
+                          selectedRequest.resourceAllocation && (
+                            <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-[11px]">
+                              <span>
+                                Site Engineer:{' '}
+                                <strong className="text-stone-900">
+                                  {
+                                    selectedRequest.resourceAllocation
+                                      .siteEngineerName
+                                  }
+                                </strong>
+                              </span>
+                              {selectedRequest.resourceAllocation
+                                .architectName && (
+                                <span>
+                                  · Architect:{' '}
+                                  <strong className="text-stone-900">
+                                    {
+                                      selectedRequest.resourceAllocation
+                                        .architectName
+                                    }
+                                  </strong>
+                                </span>
+                              )}
+                              {selectedRequest.resourceAllocation
+                                .workersCount && (
+                                <span>
+                                  · Crew:{' '}
+                                  <strong className="text-stone-900">
+                                    {
+                                      selectedRequest.resourceAllocation
+                                        .workersCount
+                                    }{' '}
+                                    Workers
+                                  </strong>
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                        {/* Customer Rating if rated */}
+                        {rating && (
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2 text-[11px]">
+                            <span className="font-semibold text-stone-800">
+                              Customer Rating:{' '}
+                              <strong className="text-amber-800">
+                                {rating.stars}/5 ★
+                              </strong>
+                            </span>
+                            {rating.comment && (
+                              <span className="italic text-stone-600">
+                                “{rating.comment}”
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                   {/* Step 04: Site Engineer & Crew Allocation (shown only on Step 4) */}
                   {selectedRequest.currentStepIndex === 3 && (
-                    <div className="mb-5 rounded-2xl border border-orange-200 bg-orange-50/40 p-4 space-y-4">
+                    <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50/40 p-4 space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <HardHat className="h-4 w-4 text-orange-600" />
+                          <HardHat className="h-4 w-4 text-amber-600" />
                           <h4 className="font-display text-sm font-bold text-stone-900">
                             Step 04 · Site Engineer, Architect & Crew Allocation
                           </h4>
@@ -1823,7 +2500,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                               setAllocationSavedMsg(false);
                             }}
                             aria-label="Select Site Engineer"
-                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-900 focus:border-orange-500 focus:outline-none cursor-pointer"
+                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-900 focus:border-emerald-700 focus:outline-none cursor-pointer"
                           >
                             <option value="">-- Select Site Engineer --</option>
                             {employees.map((emp) => (
@@ -1864,7 +2541,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                               setWorkersCount(Math.max(1, Number(e.target.value)));
                               setAllocationSavedMsg(false);
                             }}
-                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono-num text-xs font-bold text-stone-900 focus:border-orange-500 focus:outline-none"
+                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 font-mono-num text-xs font-bold text-stone-900 focus:border-emerald-700 focus:outline-none"
                           />
                         </div>
                       </div>
@@ -1887,7 +2564,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                               setAllocationSavedMsg(false);
                             }}
                             aria-label="Select Architect"
-                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-900 focus:border-orange-500 focus:outline-none cursor-pointer"
+                            className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-900 focus:border-emerald-700 focus:outline-none cursor-pointer"
                           >
                             <option value="">-- Select Architect --</option>
                             {architects.map((arch) => (
@@ -1932,9 +2609,9 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                             });
                             setAllocationSavedMsg(true);
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-4 py-2 text-xs font-bold text-white hover:bg-stone-800 transition cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-bold text-white hover:bg-[#053D2E] transition cursor-pointer"
                         >
-                          <Save className="h-3.5 w-3.5 text-orange-400" />
+                          <Save className="h-3.5 w-3.5 text-amber-300" />
                           Save Assignment
                         </button>
                       </div>
@@ -1951,7 +2628,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                       value={noteDraft}
                       onChange={(e) => setNoteDraft(e.target.value)}
                       placeholder="e.g., Received your request! Our engineer can visit your plot this Saturday at 10 AM."
-                      className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs text-stone-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <button
@@ -2060,6 +2737,189 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                     </div>
                   )}
 
+                {/* Related Project Vendors & Suppliers */}
+                {(() => {
+                  const projectVendors =
+                    selectedRequest.vendors && selectedRequest.vendors.length > 0
+                      ? selectedRequest.vendors
+                      : createDefaultProjectVendors(
+                          selectedRequest.currentStepIndex
+                        );
+                  return (
+                    <div className="mt-5 border-t border-stone-100 pt-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                          <h3 className="font-display text-sm font-bold text-stone-900 flex items-center gap-1.5">
+                            <Store className="h-4 w-4 text-amber-600" />
+                            Project Vendors & Suppliers ({projectVendors.length})
+                          </h3>
+                          <p className="text-[11px] text-stone-500">
+                            Cement & Sand, Steel, Tiles, Paint, UPVC Windows,
+                            Doors, Grill & more
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowAddVendor((v) => !v)}
+                          className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100 transition cursor-pointer"
+                        >
+                          <Plus className="h-3.5 w-3.5 text-amber-600" />
+                          Add Vendor
+                        </button>
+                      </div>
+
+                      {showAddVendor && (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (!newVenCategory.trim() || !newVenName.trim())
+                              return;
+                            onAddProjectVendor(selectedRequest.id, {
+                              category: newVenCategory.trim(),
+                              vendorName: newVenName.trim(),
+                              brands:
+                                newVenBrands.trim() || 'Standard Supply',
+                              contactPerson:
+                                newVenContact.trim() || 'Sales Desk',
+                              phone: newVenPhone.trim() || '+91 98450 00000',
+                              status: 'scheduled',
+                            });
+                            setNewVenCategory('');
+                            setNewVenName('');
+                            setNewVenBrands('');
+                            setNewVenContact('');
+                            setNewVenPhone('');
+                            setShowAddVendor(false);
+                          }}
+                          className="mb-3 rounded-xl border border-amber-200 bg-amber-50/40 p-3.5 space-y-2.5"
+                        >
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                            <input
+                              type="text"
+                              required
+                              value={newVenCategory}
+                              onChange={(e) =>
+                                setNewVenCategory(e.target.value)
+                              }
+                              placeholder="Category (e.g., Solar / Kitchen) *"
+                              className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-900 focus:border-emerald-700 focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              required
+                              value={newVenName}
+                              onChange={(e) => setNewVenName(e.target.value)}
+                              placeholder="Vendor / Supplier Name *"
+                              className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-900 focus:border-emerald-700 focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={newVenBrands}
+                              onChange={(e) => setNewVenBrands(e.target.value)}
+                              placeholder="Brands / Specialty"
+                              className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
+                            />
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap gap-2 flex-1">
+                              <input
+                                type="text"
+                                value={newVenContact}
+                                onChange={(e) =>
+                                  setNewVenContact(e.target.value)
+                                }
+                                placeholder="Contact Person"
+                                className="w-40 rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
+                              />
+                              <input
+                                type="tel"
+                                value={newVenPhone}
+                                onChange={(e) => setNewVenPhone(e.target.value)}
+                                placeholder="Phone Number"
+                                className="w-40 rounded-lg border border-stone-200 bg-white px-3 py-1.5 font-mono-num text-xs text-stone-900 focus:border-emerald-700 focus:outline-none"
+                              />
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setShowAddVendor(false)}
+                                className="rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-600 hover:bg-stone-50 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                className="rounded-lg bg-[#064E3B] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#053D2E] cursor-pointer"
+                              >
+                                Save Vendor
+                              </button>
+                            </div>
+                          </div>
+                        </form>
+                      )}
+
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        {projectVendors.map((ven, idx) => {
+                          const statusStyle =
+                            ven.status === 'completed'
+                              ? 'border-green-200 bg-green-50 text-green-800'
+                              : ven.status === 'active'
+                                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                                : 'border-stone-200 bg-stone-100 text-stone-600';
+                          return (
+                            <div
+                              key={ven.id}
+                              className="flex items-start justify-between gap-2.5 rounded-xl border border-stone-200/80 bg-stone-50/60 p-3 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="font-mono-num text-[10px] font-bold text-stone-400">
+                                    {idx + 1}.
+                                  </span>
+                                  <span className="rounded-md bg-white border border-stone-200 px-1.5 py-0.5 text-[10px] font-bold text-stone-800">
+                                    {ven.category}
+                                  </span>
+                                </div>
+                                <div className="mt-1 font-bold text-stone-900 truncate">
+                                  {ven.vendorName}
+                                </div>
+                                <div className="text-[11px] text-stone-500 truncate">
+                                  {ven.brands}
+                                </div>
+                                <div className="mt-1 flex items-center gap-1.5 text-[10px] text-stone-500">
+                                  <Phone className="h-3 w-3 text-stone-400 shrink-0" />
+                                  <span>{ven.contactPerson}</span>
+                                  <span>·</span>
+                                  <span className="font-mono-num font-semibold text-stone-700">
+                                    {ven.phone}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <select
+                                value={ven.status}
+                                onChange={(e) =>
+                                  onUpdateVendorStatus(
+                                    selectedRequest.id,
+                                    ven.id,
+                                    e.target.value as VendorEngagementStatus
+                                  )
+                                }
+                                aria-label={`Status for ${ven.category} vendor`}
+                                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase focus:outline-none cursor-pointer ${statusStyle}`}
+                              >
+                                <option value="scheduled">Scheduled</option>
+                                <option value="active">Active</option>
+                                <option value="completed">Completed</option>
+                              </select>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Customer Stage Ratings Received */}
                 {selectedRequest.stepRatings &&
                   Object.keys(selectedRequest.stepRatings).length > 0 && (
@@ -2158,12 +3018,12 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
             {/* Modal Body */}
             <div className="space-y-4 p-6 text-xs">
               {/* Budget & Stage Banner */}
-              <div className="grid grid-cols-2 gap-3 rounded-xl bg-stone-900 p-4 text-white">
+              <div className="grid grid-cols-2 gap-3 rounded-xl bg-[#064E3B] p-4 text-white">
                 <div>
                   <div className="text-[10px] uppercase text-stone-400 font-semibold">
                     Estimated Budget
                   </div>
-                  <div className="mt-0.5 font-display text-xl font-extrabold text-orange-400">
+                  <div className="mt-0.5 font-display text-xl font-extrabold text-amber-300">
                     {formatINRCompact(modalProject.estimateSnapshot.grandTotal)}
                   </div>
                   <div className="font-mono-num text-[11px] text-stone-400">
@@ -2306,7 +3166,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                   handleSelectRequest(target);
                   setBuilderTab('requests');
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-4 py-2 text-xs font-bold text-white hover:bg-orange-700 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#065F46] px-4 py-2 text-xs font-bold text-white hover:bg-[#064E3B] transition cursor-pointer"
               >
                 Manage Project
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -2378,7 +3238,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                   required
                   value={payEmail}
                   onChange={(e) => setPayEmail(e.target.value)}
-                  className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 font-mono-num text-xs font-semibold text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 font-mono-num text-xs font-semibold text-stone-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -2405,7 +3265,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                     onChange={(e) =>
                       setPayAmount(Math.max(0, Number(e.target.value)))
                     }
-                    className="w-full rounded-xl border border-stone-200 bg-stone-50 py-2.5 pl-8 pr-3.5 font-mono-num text-base font-bold text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
+                    className="w-full rounded-xl border border-stone-200 bg-stone-50 py-2.5 pl-8 pr-3.5 font-mono-num text-base font-bold text-stone-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
@@ -2418,7 +3278,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                 <select
                   value={payReason}
                   onChange={(e) => setPayReason(e.target.value)}
-                  className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-stone-900 focus:border-orange-500 focus:outline-none cursor-pointer"
+                  className="w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-stone-900 focus:border-emerald-700 focus:outline-none cursor-pointer"
                 >
                   {PAYMENT_REASONS.map((r) => (
                     <option key={r} value={r}>
@@ -2438,7 +3298,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                   value={payNote}
                   onChange={(e) => setPayNote(e.target.value)}
                   placeholder="e.g., Due within 5 working days via NEFT / UPI"
-                  className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2 text-xs text-stone-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -2462,6 +3322,12 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
           </div>
         </div>
       )}
+
+      {/* Site CCTV Live Cam Modal */}
+      <SiteCamModal
+        project={camModalProject}
+        onClose={() => setCamModalProject(null)}
+      />
     </div>
   );
 };

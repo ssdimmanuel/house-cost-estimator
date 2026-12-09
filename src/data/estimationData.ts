@@ -89,25 +89,25 @@ export const CATEGORY_META: Record<
   civil: {
     label: 'Structure & Foundation',
     shortLabel: 'Structure (Cement, Steel, Bricks)',
-    color: '#C2410C',
-    bgLight: 'bg-orange-50 text-orange-800',
+    color: '#065F46',
+    bgLight: 'bg-emerald-50 text-emerald-900',
   },
   finishing: {
     label: 'Interiors & Finishing',
     shortLabel: 'Tiles, Doors, Windows & Paint',
-    color: '#0F766E',
-    bgLight: 'bg-teal-50 text-teal-800',
+    color: '#D97706',
+    bgLight: 'bg-amber-50 text-amber-900',
   },
   mep: {
     label: 'Plumbing & Electrical',
     shortLabel: 'Plumbing, Bathrooms & Wiring',
-    color: '#2563EB',
-    bgLight: 'bg-blue-50 text-blue-800',
+    color: '#0D9488',
+    bgLight: 'bg-teal-50 text-teal-800',
   },
   labor: {
     label: 'Construction Labor',
     shortLabel: 'Workers & Site Supervision',
-    color: '#78716C',
+    color: '#57534E',
     bgLight: 'bg-stone-100 text-stone-700',
   },
 };

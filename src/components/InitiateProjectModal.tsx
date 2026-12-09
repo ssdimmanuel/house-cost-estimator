@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { CheckCircle2, Mail, MapPin, Phone, Send, User, X } from 'lucide-react';
 import { CalculationResult, CustomerDetails, ProjectConfig } from '../types';
 import {
@@ -77,7 +77,7 @@ export const InitiateProjectModal: React.FC<InitiateProjectModalProps> = ({
         </div>
 
         {/* Estimate Snapshot Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-orange-100 bg-orange-50/70 px-6 py-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 bg-amber-50/70 px-6 py-3 text-xs">
           <div>
             <span className="font-bold text-stone-900">
               {project.name || 'My New Home'}
@@ -88,7 +88,7 @@ export const InitiateProjectModal: React.FC<InitiateProjectModalProps> = ({
               {getFloorLabel(project.floors)}
             </span>
           </div>
-          <div className="font-mono-num font-extrabold text-orange-700">
+          <div className="font-mono-num font-extrabold text-emerald-800">
             {formatINRCompact(result.grandTotal)}{' '}
             <span className="font-normal text-stone-500">
               ({formatINR(result.grandTotal)})
@@ -115,7 +115,7 @@ export const InitiateProjectModal: React.FC<InitiateProjectModalProps> = ({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="e.g., Rahul Sharma"
-                className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm text-stone-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -129,7 +129,7 @@ export const InitiateProjectModal: React.FC<InitiateProjectModalProps> = ({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="e.g., +91 98765 43210"
-                className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm text-stone-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
               />
             </div>
           </div>
@@ -144,7 +144,7 @@ export const InitiateProjectModal: React.FC<InitiateProjectModalProps> = ({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="e.g., rahul.sharma@gmail.com"
-              className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm text-stone-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -158,7 +158,7 @@ export const InitiateProjectModal: React.FC<InitiateProjectModalProps> = ({
               value={siteAddress}
               onChange={(e) => setSiteAddress(e.target.value)}
               placeholder="e.g., Whitefield, Bengaluru (30×40 East-facing plot)"
-              className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2.5 text-sm text-stone-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -178,7 +178,7 @@ export const InitiateProjectModal: React.FC<InitiateProjectModalProps> = ({
                   onClick={() => setPreferredStart(opt)}
                   className={`rounded-xl border px-2.5 py-2 text-xs font-semibold transition cursor-pointer ${
                     preferredStart === opt
-                      ? 'border-stone-900 bg-stone-900 text-white'
+                      ? 'border-[#064E3B] bg-[#064E3B] text-white'
                       : 'border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100'
                   }`}
                 >
@@ -197,7 +197,7 @@ export const InitiateProjectModal: React.FC<InitiateProjectModalProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g., Looking for turnkey construction with Vastu plan..."
-              className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2 text-sm text-stone-900 focus:border-orange-500 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-stone-200 bg-stone-50/70 px-3.5 py-2 text-sm text-stone-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -219,7 +219,7 @@ export const InitiateProjectModal: React.FC<InitiateProjectModalProps> = ({
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-orange-700 transition cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#065F46] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#064E3B] transition cursor-pointer"
             >
               <Send className="h-3.5 w-3.5" />
               Initiate Project & Notify Builder

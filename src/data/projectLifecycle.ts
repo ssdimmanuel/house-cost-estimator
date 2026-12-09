@@ -4,6 +4,7 @@ import {
   ProjectHealthStatus,
   ProjectRequest,
   ProjectRequestStatus,
+  ProjectVendor,
   StepDateRecord,
 } from '../types';
 import { calculateEstimate } from '../utils/calculator';
@@ -581,8 +582,120 @@ function buildSeedProject(opts: {
   }
 
   draftRequest.paymentRequests = seedPayments;
+  draftRequest.vendors = createDefaultProjectVendors(opts.stepIndex);
 
   return draftRequest;
+}
+
+export function createDefaultProjectVendors(stepIndex = 0): ProjectVendor[] {
+  const statusFor = (startStep: number, endStep: number): ProjectVendor['status'] => {
+    if (stepIndex > endStep) return 'completed';
+    if (stepIndex >= startStep) return 'active';
+    return 'scheduled';
+  };
+
+  return [
+    {
+      id: 'ven-cement',
+      category: 'Cement & Sand',
+      vendorName: 'Sri Venkateswara Building Supplies',
+      brands: 'UltraTech OPC 53 / River & M-Sand',
+      contactPerson: 'Mahesh Reddy',
+      phone: '+91 98450 61201',
+      rating: 4.8,
+      status: statusFor(3, 6),
+    },
+    {
+      id: 'ven-steel',
+      category: 'Steel',
+      vendorName: 'Deccan TMT & Steel Traders',
+      brands: 'Tata Tiscon / JSW Fe550D TMT',
+      contactPerson: 'Rajesh Agarwal',
+      phone: '+91 98451 77432',
+      rating: 4.7,
+      status: statusFor(3, 5),
+    },
+    {
+      id: 'ven-bricks',
+      category: 'Bricks & AAC Blocks',
+      vendorName: 'Namma EcoBlock & Clay Works',
+      brands: 'Renacon AAC Blocks / Wire-cut Bricks',
+      contactPerson: 'Prakash Gowda',
+      phone: '+91 97400 88214',
+      rating: 4.5,
+      status: statusFor(5, 6),
+    },
+    {
+      id: 'ven-tiles',
+      category: 'Tiles & Granite',
+      vendorName: 'Kajaria & Somany Tile Studio',
+      brands: 'Kajaria Vitrified / Sadarahalli Granite',
+      contactPerson: 'Sunita Jain',
+      phone: '+91 98802 33910',
+      rating: 4.9,
+      status: statusFor(6, 7),
+    },
+    {
+      id: 'ven-paint',
+      category: 'Paint & Putty',
+      vendorName: 'Shree Balaji Paints & Hardware',
+      brands: 'Asian Paints Royale / Birla White Putty',
+      contactPerson: 'Venkat Rao',
+      phone: '+91 99001 52108',
+      rating: 4.6,
+      status: statusFor(7, 8),
+    },
+    {
+      id: 'ven-upvc',
+      category: 'UPVC Windows',
+      vendorName: 'Apex Fenesta UPVC Systems',
+      brands: 'Fenesta / Saint-Gobain Toughened Glass',
+      contactPerson: 'Deepak Nair',
+      phone: '+91 98454 90233',
+      rating: 4.8,
+      status: statusFor(6, 7),
+    },
+    {
+      id: 'ven-doors',
+      category: 'Doors & Frames',
+      vendorName: 'Royal Teak & Flush Door Mart',
+      brands: 'Burma Teak Main Door / WPC & Flush Doors',
+      contactPerson: 'Imran Pasha',
+      phone: '+91 96112 44871',
+      rating: 4.7,
+      status: statusFor(6, 7),
+    },
+    {
+      id: 'ven-grill',
+      category: 'Grill & Fabrication',
+      vendorName: 'Metro MS & SS Fabrication Works',
+      brands: 'MS Safety Grills / Main Gate / SS Railings',
+      contactPerson: 'Santosh Kumar',
+      phone: '+91 97418 65092',
+      rating: 4.4,
+      status: statusFor(6, 7),
+    },
+    {
+      id: 'ven-plumbing',
+      category: 'Plumbing & Sanitaryware',
+      vendorName: 'Cauvery Bath & Pipe World',
+      brands: 'Ashirvad CPVC / Jaquar & Hindware',
+      contactPerson: 'Harish Shetty',
+      phone: '+91 98456 21804',
+      rating: 4.8,
+      status: statusFor(5, 8),
+    },
+    {
+      id: 'ven-electrical',
+      category: 'Electrical & Switches',
+      vendorName: 'Shakti Electricals & Lighting',
+      brands: 'Finolex FRLS Wires / Legrand Modular',
+      contactPerson: 'Naveen Kulkarni',
+      phone: '+91 99805 73419',
+      rating: 4.7,
+      status: statusFor(5, 8),
+    },
+  ];
 }
 
 export function createSeedBuilderProjects(): ProjectRequest[] {
