@@ -1,12 +1,33 @@
 import {
   CalculationResult,
   ProjectConfig,
+  ProjectDocument,
+  ProjectDocumentCategory,
   ProjectHealthStatus,
   ProjectRequest,
   ProjectRequestStatus,
   ProjectVendor,
+  StagePhoto,
   StepDateRecord,
 } from '../types';
+
+export const PROJECT_DOCUMENT_CATEGORIES: ProjectDocumentCategory[] = [
+  'Sale Deed',
+  'Patta / Khata / Chitta',
+  'Floor Plan',
+  'Plan Approval (Panchayat / Online)',
+  'Fee Payment Receipts',
+  'Soil Test / Structural Drawing',
+  'Other Document',
+];
+
+export const CORE_DOCUMENT_CHECKLIST: ProjectDocumentCategory[] = [
+  'Sale Deed',
+  'Patta / Khata / Chitta',
+  'Floor Plan',
+  'Plan Approval (Panchayat / Online)',
+  'Fee Payment Receipts',
+];
 import { calculateEstimate } from '../utils/calculator';
 import { createDefaultProject } from './estimationData';
 
@@ -50,15 +71,24 @@ export const PROJECT_LIFECYCLE_STEPS: LifecycleStep[] = [
   },
   {
     index: 3,
+    id: 'document_collection',
+    title: 'Document Collection',
+    shortStatus: 'Documents',
+    description:
+      'Customer or builder uploads legal & approval documents: Sale Deed, Patta, Floor Plan, Panchayat/Online Plan Approval & Fee Receipts.',
+    mappedStatus: 'agreement',
+  },
+  {
+    index: 4,
     id: 'resource_allocation',
     title: 'Resource Allocation',
     shortStatus: 'Mobilizing',
     description:
-      'Builder assigns a dedicated site engineer and construction crew to mobilize work on the plot.',
+      'Builder assigns a dedicated site engineer, architect, and construction crew to mobilize work on the plot.',
     mappedStatus: 'in_progress',
   },
   {
-    index: 4,
+    index: 5,
     id: 'foundation_plinth',
     title: 'Foundation & Plinth',
     shortStatus: 'In Progress',
@@ -68,7 +98,7 @@ export const PROJECT_LIFECYCLE_STEPS: LifecycleStep[] = [
     stageIds: ['foundation', 'plinth'],
   },
   {
-    index: 5,
+    index: 6,
     id: 'structure_roof',
     title: 'Structure & Roof Slabs',
     shortStatus: 'In Progress',
@@ -78,7 +108,7 @@ export const PROJECT_LIFECYCLE_STEPS: LifecycleStep[] = [
     stageIds: ['superstructure'],
   },
   {
-    index: 6,
+    index: 7,
     id: 'walls_plastering',
     title: 'Walls & Plastering',
     shortStatus: 'In Progress',
@@ -88,7 +118,7 @@ export const PROJECT_LIFECYCLE_STEPS: LifecycleStep[] = [
     stageIds: ['masonry'],
   },
   {
-    index: 7,
+    index: 8,
     id: 'flooring_doors',
     title: 'Flooring, Doors & Windows',
     shortStatus: 'In Progress',
@@ -98,7 +128,7 @@ export const PROJECT_LIFECYCLE_STEPS: LifecycleStep[] = [
     stageIds: ['flooring_joinery'],
   },
   {
-    index: 8,
+    index: 9,
     id: 'handover',
     title: 'Painting, Fittings & Key Handover',
     shortStatus: 'Completed',
@@ -159,7 +189,8 @@ export function getRealisticStepDurationDays(
   if (stepIndex === 0) return 2; // Project initiation & handoff
   if (stepIndex === 1) return 5; // Builder review & site visit
   if (stepIndex === 2) return 10; // Final quote, drawings & agreement
-  if (stepIndex === 3) return 7; // Resource allocation: men, materials & site setup
+  if (stepIndex === 3) return 12; // Document collection & panchayat/online plan approvals
+  if (stepIndex === 4) return 7; // Resource allocation: engineer, architect & crew setup
 
   const step = PROJECT_LIFECYCLE_STEPS[stepIndex];
   if (!step?.stageIds || step.stageIds.length === 0) return 30;
@@ -583,8 +614,185 @@ function buildSeedProject(opts: {
 
   draftRequest.paymentRequests = seedPayments;
   draftRequest.vendors = createDefaultProjectVendors(opts.stepIndex);
+  draftRequest.documents =
+    opts.stepIndex >= 3
+      ? createDefaultProjectDocuments(
+          opts.id,
+          opts.customerName,
+          createdDate,
+          opts.stepIndex > 3
+        )
+      : [];
+  draftRequest.stagePhotos =
+    opts.stepIndex >= 5
+      ? createDefaultStagePhotos(
+          opts.id,
+          opts.stepIndex,
+          draftRequest.resourceAllocation?.siteEngineerName || 'Site Engineer',
+          createdDate
+        )
+      : [];
 
   return draftRequest;
+}
+
+export function createDefaultStagePhotos(
+  projectId: string,
+  currentStepIndex: number,
+  engineerName: string,
+  createdDate: Date
+): StagePhoto[] {
+  const catalog: {
+    stepIndex: number;
+    caption: string;
+    imageUrl: string;
+    dayOffset: number;
+  }[] = [
+    {
+      stepIndex: 5, // Foundation & Plinth
+      caption: 'Footing excavation, PCC bed & steel reinforcement mat inspection',
+      imageUrl:
+        'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=900&q=80',
+      dayOffset: 36,
+    },
+    {
+      stepIndex: 5,
+      caption: 'Plinth beam shuttering & anti-termite soil treatment completed',
+      imageUrl:
+        'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=900&q=80',
+      dayOffset: 48,
+    },
+    {
+      stepIndex: 6, // Structure & Roof Slabs
+      caption: 'RCC columns & ground floor roof slab shuttering ready for concreting',
+      imageUrl:
+        'https://images.unsplash.com/photo-1590650153855-d9e808231d41?auto=format&fit=crop&w=900&q=80',
+      dayOffset: 88,
+    },
+    {
+      stepIndex: 6,
+      caption: 'First floor slab casting & curing ponding check completed',
+      imageUrl:
+        'https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=900&q=80',
+      dayOffset: 112,
+    },
+    {
+      stepIndex: 7, // Walls & Plastering
+      caption: 'AAC block masonry walls & concealed electrical conduit chasing',
+      imageUrl:
+        'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?auto=format&fit=crop&w=900&q=80',
+      dayOffset: 145,
+    },
+    {
+      stepIndex: 7,
+      caption: 'Internal smooth cement plastering & wall plumb-level verification',
+      imageUrl:
+        'https://images.unsplash.com/photo-1581094794329-c8112a89af12?auto=format&fit=crop&w=900&q=80',
+      dayOffset: 162,
+    },
+    {
+      stepIndex: 8, // Flooring, Doors & Windows
+      caption: 'Vitrified floor tile laying & granite kitchen platform installation',
+      imageUrl:
+        'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80',
+      dayOffset: 205,
+    },
+    {
+      stepIndex: 9, // Painting & Handover
+      caption: 'Final exterior elevation paint & deep-cleaned handover readiness',
+      imageUrl:
+        'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=900&q=80',
+      dayOffset: 250,
+    },
+  ];
+
+  return catalog
+    .filter((item) => item.stepIndex <= currentStepIndex)
+    .map((item, idx) => ({
+      id: `${projectId}-photo-${idx + 1}`,
+      stepIndex: item.stepIndex,
+      caption: item.caption,
+      imageUrl: item.imageUrl,
+      uploadedBy: engineerName || 'Site Engineer',
+      uploadedAt: addDays(createdDate, item.dayOffset).toISOString(),
+    }));
+}
+
+export function createDefaultProjectDocuments(
+  projectId: string,
+  customerName: string,
+  createdDate: Date,
+  isCompletedStep = true
+): ProjectDocument[] {
+  const docs: ProjectDocument[] = [
+    {
+      id: `${projectId}-doc-1`,
+      category: 'Sale Deed',
+      title: 'Registered Plot Sale Deed Copy',
+      fileName: `Sale_Deed_${projectId}.pdf`,
+      fileType: 'application/pdf',
+      fileSizeBytes: 842000,
+      uploadedBy: 'customer',
+      uploaderName: customerName,
+      uploadedAt: addDays(createdDate, 12).toISOString(),
+      note: 'Verified original registered sale deed scan',
+    },
+    {
+      id: `${projectId}-doc-2`,
+      category: 'Patta / Khata / Chitta',
+      title: 'Latest Patta & Tax Paid Receipt',
+      fileName: `Patta_Extract_${projectId}.pdf`,
+      fileType: 'application/pdf',
+      fileSizeBytes: 415000,
+      uploadedBy: 'customer',
+      uploaderName: customerName,
+      uploadedAt: addDays(createdDate, 13).toISOString(),
+      note: 'Updated revenue patta copy',
+    },
+    {
+      id: `${projectId}-doc-3`,
+      category: 'Floor Plan',
+      title: 'Final Approved Architectural Floor Plan',
+      fileName: `Approved_Floor_Plan_${projectId}.pdf`,
+      fileType: 'application/pdf',
+      fileSizeBytes: 1240000,
+      uploadedBy: 'builder',
+      uploaderName: 'Space Designers Team',
+      uploadedAt: addDays(createdDate, 15).toISOString(),
+      note: 'Vastu-compliant G+1 working floor plan signed by architect',
+    },
+  ];
+
+  if (isCompletedStep) {
+    docs.push(
+      {
+        id: `${projectId}-doc-4`,
+        category: 'Plan Approval (Panchayat / Online)',
+        title: 'Online Panchayat Building Plan Permit',
+        fileName: `Panchayat_Plan_Approval_${projectId}.pdf`,
+        fileType: 'application/pdf',
+        fileSizeBytes: 628000,
+        uploadedBy: 'builder',
+        uploaderName: 'Space Designers Team',
+        uploadedAt: addDays(createdDate, 18).toISOString(),
+        note: 'Approved via online portal with sanction number',
+      },
+      {
+        id: `${projectId}-doc-5`,
+        category: 'Fee Payment Receipts',
+        title: 'Plan Sanction & Scrutiny Fee Challan',
+        fileName: `Approval_Fee_Receipts_${projectId}.pdf`,
+        fileType: 'application/pdf',
+        fileSizeBytes: 295000,
+        uploadedBy: 'builder',
+        uploaderName: 'Space Designers Team',
+        uploadedAt: addDays(createdDate, 18).toISOString(),
+        note: 'Government fee & betterment charge receipts',
+      }
+    );
+  }
+
+  return docs;
 }
 
 export function createDefaultProjectVendors(stepIndex = 0): ProjectVendor[] {
@@ -708,7 +916,7 @@ export function createSeedBuilderProjects(): ProjectRequest[] {
       customerPhone: '+91 98451 33410',
       siteAddress: 'Whitefield, Bengaluru',
       daysAgo: 175,
-      stepIndex: 6, // Walls & Plastering
+      stepIndex: 7, // Walls & Plastering
       builtUpPerFloor: 1350,
       floors: 2,
       parkingArea: 350,
@@ -726,7 +934,7 @@ export function createSeedBuilderProjects(): ProjectRequest[] {
       customerPhone: '+91 98490 71204',
       siteAddress: 'Gachibowli, Hyderabad',
       daysAgo: 85,
-      stepIndex: 5, // Structure & Roof Slabs
+      stepIndex: 6, // Structure & Roof Slabs
       builtUpPerFloor: 1100,
       floors: 2,
       parkingArea: 250,
@@ -744,7 +952,7 @@ export function createSeedBuilderProjects(): ProjectRequest[] {
       customerPhone: '+91 98952 44019',
       siteAddress: 'Edappally, Kochi',
       daysAgo: 230,
-      stepIndex: 7, // Flooring, Doors & Windows
+      stepIndex: 8, // Flooring, Doors & Windows
       builtUpPerFloor: 1250,
       floors: 2,
       parkingArea: 300,
@@ -762,7 +970,7 @@ export function createSeedBuilderProjects(): ProjectRequest[] {
       customerPhone: '+91 99012 55873',
       siteAddress: 'Vijayanagar, Mysuru',
       daysAgo: 20,
-      stepIndex: 4, // Foundation & Plinth
+      stepIndex: 5, // Foundation & Plinth
       builtUpPerFloor: 1150,
       floors: 1,
       parkingArea: 200,
@@ -780,7 +988,7 @@ export function createSeedBuilderProjects(): ProjectRequest[] {
       customerPhone: '+91 98220 67192',
       siteAddress: 'Baner, Pune',
       daysAgo: 120,
-      stepIndex: 5, // Structure & Roof Slabs
+      stepIndex: 6, // Structure & Roof Slabs
       builtUpPerFloor: 1000,
       floors: 3,
       parkingArea: 400,
@@ -799,7 +1007,7 @@ export function createSeedBuilderProjects(): ProjectRequest[] {
       customerPhone: '+91 98422 19830',
       siteAddress: 'RS Puram, Coimbatore',
       daysAgo: 155,
-      stepIndex: 6, // Walls & Plastering
+      stepIndex: 7, // Walls & Plastering
       builtUpPerFloor: 950,
       floors: 2,
       parkingArea: 250,
@@ -818,7 +1026,7 @@ export function createSeedBuilderProjects(): ProjectRequest[] {
       customerPhone: '+91 98455 82911',
       siteAddress: 'HSR Layout, Bengaluru',
       daysAgo: 14,
-      stepIndex: 3, // Resource Allocation
+      stepIndex: 4, // Resource Allocation
       builtUpPerFloor: 1200,
       floors: 2,
       parkingArea: 250,

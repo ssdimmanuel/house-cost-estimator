@@ -23,6 +23,7 @@ import {
   LogOut,
   Mail,
   MapPin,
+  MessageCircle,
   PauseCircle,
   Phone,
   Plus,
@@ -39,6 +40,8 @@ import {
 } from 'lucide-react';
 import { SiteCamModal } from './SiteCamModal';
 import { BuilderReportsTab } from './BuilderReportsTab';
+import { ProjectDocumentsPanel } from './ProjectDocumentsPanel';
+import { StagePhotoGallery } from './StagePhotoGallery';
 import {
   fetchArchitectsFromDB,
   fetchSiteEngineersFromDB,
@@ -63,10 +66,12 @@ import {
 import {
   PaymentRequestRecord,
   PaymentRequestStatus,
+  ProjectDocument,
   ProjectHealthStatus,
   ProjectRequest,
   ProjectVendor,
   ResourceAllocationData,
+  StagePhoto,
   VendorEngagementStatus,
 } from '../types';
 import {
@@ -76,6 +81,12 @@ import {
   formatNumberIN,
   getFloorLabel,
 } from '../utils/formatters';
+import {
+  buildDocumentReminderWhatsAppMessage,
+  buildPaymentRequestWhatsAppMessage,
+  buildStageUpdateWhatsAppMessage,
+  openWhatsAppMessage,
+} from '../utils/whatsapp';
 
 interface BuilderPortalProps {
   isLoggedIn: boolean;
@@ -109,6 +120,16 @@ interface BuilderPortalProps {
     requestId: string,
     vendor: Omit<ProjectVendor, 'id'>
   ) => void;
+  onAddProjectDocument: (
+    requestId: string,
+    doc: Omit<ProjectDocument, 'id' | 'uploadedAt'>
+  ) => void;
+  onDeleteProjectDocument: (requestId: string, docId: string) => void;
+  onAddStagePhoto: (
+    requestId: string,
+    photo: Omit<StagePhoto, 'id' | 'uploadedAt'>
+  ) => void;
+  onDeleteStagePhoto: (requestId: string, photoId: string) => void;
   onBackToCustomer: () => void;
 }
 
@@ -159,6 +180,10 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
   onUpdatePaymentStatus,
   onUpdateVendorStatus,
   onAddProjectVendor,
+  onAddProjectDocument,
+  onDeleteProjectDocument,
+  onAddStagePhoto,
+  onDeleteStagePhoto,
   onBackToCustomer,
 }) => {
   const [email, setEmail] = useState('admin@spacedesigners.in');
@@ -1322,14 +1347,15 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                       <th className="px-3 py-3 text-right">Request Amount</th>
                       <th className="px-3 py-3 text-center">Payment Status</th>
                       <th className="px-3 py-3">Payment Initiated On</th>
-                      <th className="py-3 pl-3 pr-5">Payment Done On</th>
+                      <th className="px-3 py-3">Payment Done On</th>
+                      <th className="py-3 pl-3 pr-5 text-right">Notify</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100">
                     {filteredPayments.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={6}
+                          colSpan={7}
                           className="py-10 text-center text-stone-400"
                         >
                           No payment records found for this filter.
@@ -1396,7 +1422,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                             <td className="px-3 py-3 font-mono-num text-stone-600 whitespace-nowrap">
                               {formatShortDate(pr.sentAt)}
                             </td>
-                            <td className="py-3 pl-3 pr-5 font-mono-num whitespace-nowrap">
+                            <td className="px-3 py-3 font-mono-num whitespace-nowrap">
                               {pr.status === 'completed' && pr.paidAt ? (
                                 <span className="font-semibold text-[#3E8E2F]">
                                   {formatShortDate(pr.paidAt)}
@@ -1404,6 +1430,26 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                               ) : (
                                 <span className="text-stone-400">—</span>
                               )}
+                            </td>
+                            <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const proj = requests.find(
+                                    (r) => r.id === row.requestId
+                                  );
+                                  if (!proj) return;
+                                  openWhatsAppMessage(
+                                    buildPaymentRequestWhatsAppMessage(proj, pr),
+                                    proj.customer.phone
+                                  );
+                                }}
+                                title="Send pre-filled payment message on WhatsApp"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#25D366]/15 border border-[#25D366]/40 px-2.5 py-1 text-[11px] font-bold text-[#15803D] hover:bg-[#25D366]/25 transition cursor-pointer"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" />
+                                <span>WhatsApp</span>
+                              </button>
                             </td>
                           </tr>
                         );
@@ -2165,6 +2211,20 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                 </a>
                 <button
                   type="button"
+                  onClick={() =>
+                    openWhatsAppMessage(
+                      buildStageUpdateWhatsAppMessage(selectedRequest),
+                      selectedRequest.customer.phone
+                    )
+                  }
+                  title={`Send stage progress update to ${selectedRequest.customer.fullName} on WhatsApp`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#1EBE5D] transition cursor-pointer"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  WhatsApp Update
+                </button>
+                <button
+                  type="button"
                   onClick={() => setCamModalProject(selectedRequest)}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#064E3B] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#053D2E] transition cursor-pointer"
                 >
@@ -2194,15 +2254,15 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                     setPayAmount(defaultAmt);
                     setPayEmail(defaultEmail);
                     setPayReason(
-                      selectedRequest.currentStepIndex <= 3
+                      selectedRequest.currentStepIndex <= 4
                         ? PAYMENT_REASONS[0]
-                        : selectedRequest.currentStepIndex === 4
+                        : selectedRequest.currentStepIndex === 5
                           ? PAYMENT_REASONS[1]
-                          : selectedRequest.currentStepIndex === 5
+                          : selectedRequest.currentStepIndex === 6
                             ? PAYMENT_REASONS[2]
-                            : selectedRequest.currentStepIndex === 6
+                            : selectedRequest.currentStepIndex === 7
                               ? PAYMENT_REASONS[3]
-                              : selectedRequest.currentStepIndex === 7
+                              : selectedRequest.currentStepIndex === 8
                                 ? PAYMENT_REASONS[4]
                                 : PAYMENT_REASONS[5]
                     );
@@ -2502,7 +2562,47 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                           )}
                         </div>
 
-                        {/* Read-only Step 04 Allocation Recap */}
+                        {/* Step 04 Document Collection Panel (view & upload documents) */}
+                        {inspectedStep.id === 'document_collection' && (
+                          <div className="mt-3">
+                            <ProjectDocumentsPanel
+                              documents={selectedRequest.documents ?? []}
+                              role="builder"
+                              uploaderName={builderName || 'Space Designers Team'}
+                              onAddDocument={(doc) =>
+                                onAddProjectDocument(selectedRequest.id, doc)
+                              }
+                              onDeleteDocument={(docId) =>
+                                onDeleteProjectDocument(selectedRequest.id, docId)
+                              }
+                            />
+                          </div>
+                        )}
+
+                        {/* Stage-Wise Site Photo Gallery when inspecting Construction Steps (Steps 06-10) */}
+                        {inspectedStep.index >= 5 && (
+                          <div className="mt-3">
+                            <StagePhotoGallery
+                              photos={selectedRequest.stagePhotos ?? []}
+                              stepIndex={inspectedStep.index}
+                              canUpload
+                              uploaderName={
+                                selectedRequest.resourceAllocation
+                                  ?.siteEngineerName ||
+                                builderName ||
+                                'Site Engineer'
+                              }
+                              onAddPhoto={(photo) =>
+                                onAddStagePhoto(selectedRequest.id, photo)
+                              }
+                              onDeletePhoto={(photoId) =>
+                                onDeleteStagePhoto(selectedRequest.id, photoId)
+                              }
+                            />
+                          </div>
+                        )}
+
+                        {/* Read-only Resource Allocation Recap */}
                         {inspectedStep.id === 'resource_allocation' &&
                           selectedRequest.resourceAllocation && (
                             <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-[11px]">
@@ -2563,14 +2663,73 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                     );
                   })()}
 
-                  {/* Step 04: Site Engineer & Crew Allocation (shown only on Step 4) */}
-                  {selectedRequest.currentStepIndex === 3 && (
+                  {/* Step 04: Document Collection Panel (shown when Document Collection is the active step) */}
+                  {PROJECT_LIFECYCLE_STEPS[selectedRequest.currentStepIndex]
+                    ?.id === 'document_collection' && (
+                    <div className="mb-5 space-y-2.5">
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openWhatsAppMessage(
+                              buildDocumentReminderWhatsAppMessage(
+                                selectedRequest
+                              ),
+                              selectedRequest.customer.phone
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366]/15 border border-[#25D366]/40 px-3 py-1.5 text-xs font-bold text-[#15803D] hover:bg-[#25D366]/25 transition cursor-pointer"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          Remind Pending Docs on WhatsApp
+                        </button>
+                      </div>
+                      <ProjectDocumentsPanel
+                        documents={selectedRequest.documents ?? []}
+                        role="builder"
+                        uploaderName={builderName || 'Space Designers Team'}
+                        onAddDocument={(doc) =>
+                          onAddProjectDocument(selectedRequest.id, doc)
+                        }
+                        onDeleteDocument={(docId) =>
+                          onDeleteProjectDocument(selectedRequest.id, docId)
+                        }
+                      />
+                    </div>
+                  )}
+
+                  {/* Active Construction Stage Photo Gallery (Steps 06-10) */}
+                  {selectedRequest.currentStepIndex >= 5 && (
+                    <div className="mb-5">
+                      <StagePhotoGallery
+                        photos={selectedRequest.stagePhotos ?? []}
+                        stepIndex={selectedRequest.currentStepIndex}
+                        canUpload
+                        uploaderName={
+                          selectedRequest.resourceAllocation
+                            ?.siteEngineerName ||
+                          builderName ||
+                          'Site Engineer'
+                        }
+                        onAddPhoto={(photo) =>
+                          onAddStagePhoto(selectedRequest.id, photo)
+                        }
+                        onDeletePhoto={(photoId) =>
+                          onDeleteStagePhoto(selectedRequest.id, photoId)
+                        }
+                      />
+                    </div>
+                  )}
+
+                  {/* Step 05: Site Engineer & Crew Allocation (shown only on Resource Allocation step) */}
+                  {PROJECT_LIFECYCLE_STEPS[selectedRequest.currentStepIndex]
+                    ?.id === 'resource_allocation' && (
                     <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50/40 p-4 space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <HardHat className="h-4 w-4 text-amber-600" />
                           <h4 className="font-display text-sm font-bold text-stone-900">
-                            Step 04 · Site Engineer, Architect & Crew Allocation
+                            Step 05 · Site Engineer, Architect & Crew Allocation
                           </h4>
                         </div>
                         {allocationSavedMsg && (
@@ -3401,7 +3560,7 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setPaymentModalOpen(false)}
@@ -3411,10 +3570,38 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#4E9F3D] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#3E8E2F] transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#064E3B] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#053D2E] transition cursor-pointer"
                 >
                   <Send className="h-3.5 w-3.5" />
-                  Send Request to Customer
+                  Send Request
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!selectedRequest || payAmount <= 0 || !payEmail.trim())
+                      return;
+                    const payload = {
+                      amount: payAmount,
+                      email: payEmail.trim(),
+                      reason: payReason,
+                      note: payNote.trim() || undefined,
+                    };
+                    onSendPaymentRequest(selectedRequest.id, payload);
+                    setPaymentModalOpen(false);
+                    setPaymentSentToast(true);
+                    setTimeout(() => setPaymentSentToast(false), 3000);
+                    openWhatsAppMessage(
+                      buildPaymentRequestWhatsAppMessage(selectedRequest, {
+                        ...payload,
+                        status: 'pending',
+                      }),
+                      selectedRequest.customer.phone
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#1EBE5D] transition cursor-pointer"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  Send &amp; Notify on WhatsApp
                 </button>
               </div>
             </form>

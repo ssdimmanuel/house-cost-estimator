@@ -1,15 +1,19 @@
-﻿import React from 'react';
+﻿import React, { useState } from 'react';
 import {
   Car,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Download,
   Droplets,
   FileSpreadsheet,
   HelpCircle,
   Home,
+  Landmark,
   Layers,
   MapPin,
+  MessageCircle,
   Package,
   ShieldCheck,
   Sparkles,
@@ -31,6 +35,10 @@ import {
   formatINRCompact,
   formatNumberIN,
 } from '../utils/formatters';
+import {
+  buildEstimateWhatsAppMessage,
+  openWhatsAppMessage,
+} from '../utils/whatsapp';
 
 interface EstimatorTabProps {
   project: ProjectConfig;
@@ -69,6 +77,26 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
   onDownloadCSV,
   onInitiateProject,
 }) => {
+  const [emiOpen, setEmiOpen] = useState(false);
+  const [loanPercent, setLoanPercent] = useState(80);
+  const [tenureYears, setTenureYears] = useState(20);
+  const [interestRate, setInterestRate] = useState(8.5);
+
+  const loanAmount = Math.round((result.grandTotal * loanPercent) / 100);
+  const downPayment = Math.max(0, Math.round(result.grandTotal - loanAmount));
+  const monthlyRate = interestRate / 12 / 100;
+  const totalMonths = tenureYears * 12;
+  const monthlyEmi =
+    loanAmount > 0 && monthlyRate > 0 && totalMonths > 0
+      ? Math.round(
+          (loanAmount *
+            monthlyRate *
+            Math.pow(1 + monthlyRate, totalMonths)) /
+            (Math.pow(1 + monthlyRate, totalMonths) - 1)
+        )
+      : 0;
+  const totalPayable = monthlyEmi * totalMonths;
+  const totalInterest = Math.max(0, totalPayable - loanAmount);
   const pieData = (Object.keys(CATEGORY_META) as BOQCategory[]).map((cat) => ({
     name: CATEGORY_META[cat].label,
     shortDesc: CATEGORY_META[cat].shortLabel,
@@ -1150,6 +1178,130 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                 </div>
               </div>
 
+              {/* Instant Home Loan EMI Calculator Strip */}
+              <div className="mt-4 rounded-xl border border-amber-400/25 bg-white/8 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-400/15 text-amber-300">
+                      <Landmark className="h-3.5 w-3.5" />
+                    </span>
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase tracking-wide text-stone-300">
+                        Est. Home Loan EMI
+                      </div>
+                      <div className="font-mono-num text-base font-extrabold text-amber-300 leading-tight">
+                        {formatINR(monthlyEmi)}
+                        <span className="text-[11px] font-normal text-stone-300">
+                          {' '}
+                          / month
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEmiOpen((prev) => !prev)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-white/15 transition cursor-pointer"
+                  >
+                    <span>{emiOpen ? 'Hide' : 'Adjust'}</span>
+                    {emiOpen ? (
+                      <ChevronUp className="h-3 w-3" />
+                    ) : (
+                      <ChevronDown className="h-3 w-3" />
+                    )}
+                  </button>
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[10px] text-stone-300 font-mono-num">
+                  <span>
+                    Loan ({loanPercent}%):{' '}
+                    <strong className="text-white">
+                      {formatINRCompact(loanAmount)}
+                    </strong>
+                  </span>
+                  <span>
+                    {tenureYears} yrs @ {interestRate.toFixed(2)}%
+                  </span>
+                </div>
+
+                {emiOpen && (
+                  <div className="mt-3 space-y-2.5 border-t border-white/10 pt-3 text-[11px]">
+                    <div>
+                      <div className="flex justify-between text-stone-300 mb-1">
+                        <span>Loan Coverage</span>
+                        <span className="font-mono-num font-bold text-amber-300">
+                          {loanPercent}% ({formatINRCompact(loanAmount)})
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={50}
+                        max={90}
+                        step={5}
+                        value={loanPercent}
+                        onChange={(e) => setLoanPercent(Number(e.target.value))}
+                        className="w-full accent-amber-400 cursor-pointer"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-stone-300 mb-1">
+                        <span>Loan Tenure</span>
+                        <span className="font-mono-num font-bold text-amber-300">
+                          {tenureYears} Years
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={5}
+                        max={30}
+                        step={1}
+                        value={tenureYears}
+                        onChange={(e) => setTenureYears(Number(e.target.value))}
+                        className="w-full accent-amber-400 cursor-pointer"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex justify-between text-stone-300 mb-1">
+                        <span>Interest Rate (p.a.)</span>
+                        <span className="font-mono-num font-bold text-amber-300">
+                          {interestRate.toFixed(2)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={7}
+                        max={12}
+                        step={0.25}
+                        value={interestRate}
+                        onChange={(e) =>
+                          setInterestRate(Number(e.target.value))
+                        }
+                        className="w-full accent-amber-400 cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 rounded-lg bg-black/20 p-2 text-[10px]">
+                      <div>
+                        <div className="text-stone-400">
+                          Down Payment ({100 - loanPercent}%)
+                        </div>
+                        <div className="font-mono-num font-bold text-white">
+                          {formatINRCompact(downPayment)}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-stone-400">Est. Total Interest</div>
+                        <div className="font-mono-num font-bold text-teal-300">
+                          {formatINRCompact(totalInterest)}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Primary Initiate Project CTA + Downloads */}
               <div className="mt-5 space-y-2.5 pt-4 border-t border-white/10">
                 <button
@@ -1178,6 +1330,18 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
                     Download CSV
                   </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openWhatsAppMessage(
+                      buildEstimateWhatsAppMessage(project, result)
+                    )
+                  }
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366]/20 border border-[#25D366]/40 px-3 py-2 text-xs font-bold text-[#DCFCE7] hover:bg-[#25D366]/30 transition cursor-pointer"
+                >
+                  <MessageCircle className="h-3.5 w-3.5 text-[#4ADE80]" />
+                  Share Estimate on WhatsApp
+                </button>
               </div>
             </div>
 

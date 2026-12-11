@@ -173,13 +173,45 @@ export interface ProjectVendor {
   status: VendorEngagementStatus;
 }
 
+export type ProjectDocumentCategory =
+  | 'Sale Deed'
+  | 'Patta / Khata / Chitta'
+  | 'Floor Plan'
+  | 'Plan Approval (Panchayat / Online)'
+  | 'Fee Payment Receipts'
+  | 'Soil Test / Structural Drawing'
+  | 'Other Document';
+
+export interface ProjectDocument {
+  id: string;
+  category: ProjectDocumentCategory;
+  title: string;
+  fileName: string;
+  fileType: string;
+  fileSizeBytes: number;
+  dataUrl?: string;
+  uploadedBy: 'customer' | 'builder';
+  uploaderName: string;
+  uploadedAt: string;
+  note?: string;
+}
+
+export interface StagePhoto {
+  id: string;
+  stepIndex: number;
+  caption: string;
+  imageUrl: string;
+  uploadedBy: string;
+  uploadedAt: string;
+}
+
 export interface ProjectRequest {
   id: string;
   referenceCode: string;
   createdAt: string;
   status: ProjectRequestStatus;
   projectHealth?: ProjectHealthStatus;
-  currentStepIndex: number; // 0 = Project Initiated ... 8 = Handover Completed
+  currentStepIndex: number; // 0 = Project Initiated ... 9 = Handover Completed
   builderRead: boolean;
   builderNote: string;
   stepDates?: Record<number, StepDateRecord>;
@@ -187,6 +219,8 @@ export interface ProjectRequest {
   resourceAllocation?: ResourceAllocationData;
   paymentRequests?: PaymentRequestRecord[];
   vendors?: ProjectVendor[];
+  documents?: ProjectDocument[];
+  stagePhotos?: StagePhoto[];
   customer: CustomerDetails;
   projectSnapshot: ProjectConfig;
   estimateSnapshot: CalculationResult;

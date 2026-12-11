@@ -23,10 +23,12 @@ import {
   PaymentRequestRecord,
   PaymentRequestStatus,
   ProjectConfig,
+  ProjectDocument,
   ProjectHealthStatus,
   ProjectRequest,
   ProjectVendor,
   ResourceAllocationData,
+  StagePhoto,
   VendorEngagementStatus,
 } from './types';
 import {
@@ -581,6 +583,78 @@ export const App: React.FC = () => {
     );
   };
 
+  const handleAddProjectDocument = (
+    requestId: string,
+    doc: Omit<ProjectDocument, 'id' | 'uploadedAt'>
+  ) => {
+    const newDoc: ProjectDocument = {
+      ...doc,
+      id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      uploadedAt: new Date().toISOString(),
+    };
+    setRequests((prev) =>
+      prev.map((r) => {
+        if (r.id !== requestId) return r;
+        const updated: ProjectRequest = {
+          ...r,
+          documents: [newDoc, ...(r.documents ?? [])],
+        };
+        if (isSupabaseConfigured) void upsertProjectToDB(updated);
+        return updated;
+      })
+    );
+  };
+
+  const handleDeleteProjectDocument = (requestId: string, docId: string) => {
+    setRequests((prev) =>
+      prev.map((r) => {
+        if (r.id !== requestId) return r;
+        const updated: ProjectRequest = {
+          ...r,
+          documents: (r.documents ?? []).filter((d) => d.id !== docId),
+        };
+        if (isSupabaseConfigured) void upsertProjectToDB(updated);
+        return updated;
+      })
+    );
+  };
+
+  const handleAddStagePhoto = (
+    requestId: string,
+    photo: Omit<StagePhoto, 'id' | 'uploadedAt'>
+  ) => {
+    const newPhoto: StagePhoto = {
+      ...photo,
+      id: `photo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      uploadedAt: new Date().toISOString(),
+    };
+    setRequests((prev) =>
+      prev.map((r) => {
+        if (r.id !== requestId) return r;
+        const updated: ProjectRequest = {
+          ...r,
+          stagePhotos: [newPhoto, ...(r.stagePhotos ?? [])],
+        };
+        if (isSupabaseConfigured) void upsertProjectToDB(updated);
+        return updated;
+      })
+    );
+  };
+
+  const handleDeleteStagePhoto = (requestId: string, photoId: string) => {
+    setRequests((prev) =>
+      prev.map((r) => {
+        if (r.id !== requestId) return r;
+        const updated: ProjectRequest = {
+          ...r,
+          stagePhotos: (r.stagePhotos ?? []).filter((p) => p.id !== photoId),
+        };
+        if (isSupabaseConfigured) void upsertProjectToDB(updated);
+        return updated;
+      })
+    );
+  };
+
   if (!authRole) {
     return (
       <div
@@ -645,6 +719,10 @@ export const App: React.FC = () => {
             onUpdatePaymentStatus={handleUpdatePaymentStatus}
             onUpdateVendorStatus={handleUpdateVendorStatus}
             onAddProjectVendor={handleAddProjectVendor}
+            onAddProjectDocument={handleAddProjectDocument}
+            onDeleteProjectDocument={handleDeleteProjectDocument}
+            onAddStagePhoto={handleAddStagePhoto}
+            onDeleteStagePhoto={handleDeleteStagePhoto}
             onBackToCustomer={() => setMode('customer')}
           />
         ) : (
@@ -679,6 +757,12 @@ export const App: React.FC = () => {
                     method,
                     refNo
                   )
+                }
+                onAddDocument={(doc) =>
+                  handleAddProjectDocument(activeRequest.id, doc)
+                }
+                onDeleteDocument={(docId) =>
+                  handleDeleteProjectDocument(activeRequest.id, docId)
                 }
                 onBackToEstimator={() => setActiveTab('estimator')}
                 onSwitchToBuilder={() => setMode('builder')}

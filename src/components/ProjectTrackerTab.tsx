@@ -21,7 +21,9 @@ import {
   getStepEstimatedCost,
   PROJECT_LIFECYCLE_STEPS,
 } from '../data/projectLifecycle';
-import { ProjectRequest } from '../types';
+import { ProjectDocument, ProjectRequest } from '../types';
+import { ProjectDocumentsPanel } from './ProjectDocumentsPanel';
+import { StagePhotoGallery } from './StagePhotoGallery';
 import {
   formatINR,
   formatINRCompact,
@@ -37,6 +39,8 @@ interface ProjectTrackerTabProps {
     paymentMethod: string,
     paymentReference: string
   ) => void;
+  onAddDocument: (doc: Omit<ProjectDocument, 'id' | 'uploadedAt'>) => void;
+  onDeleteDocument: (docId: string) => void;
   onBackToEstimator: () => void;
   onSwitchToBuilder: () => void;
 }
@@ -47,6 +51,8 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
   request,
   onRateStep,
   onConfirmPayment,
+  onAddDocument,
+  onDeleteDocument,
   onBackToEstimator,
 }) => {
   const { customer, projectSnapshot, estimateSnapshot, currentStepIndex } =
@@ -597,7 +603,31 @@ export const ProjectTrackerTab: React.FC<ProjectTrackerTabProps> = ({
             </span>
           </div>
 
-          {/* Site Engineer, Architect & Crew Summary on Step 04 */}
+          {/* Document Collection Panel on Step 04 (Document Collection) */}
+          {activeStep.id === 'document_collection' && (
+            <div className="mt-4">
+              <ProjectDocumentsPanel
+                documents={request.documents ?? []}
+                role="customer"
+                uploaderName={request.customer.fullName}
+                onAddDocument={onAddDocument}
+                onDeleteDocument={onDeleteDocument}
+              />
+            </div>
+          )}
+
+          {/* Stage-Wise Site Photo Progress Gallery on Construction Steps (Steps 06-10) */}
+          {activeStep.index >= 5 && (
+            <div className="mt-4">
+              <StagePhotoGallery
+                photos={request.stagePhotos ?? []}
+                stepIndex={activeStep.index}
+                canUpload={false}
+              />
+            </div>
+          )}
+
+          {/* Site Engineer, Architect & Crew Summary on Resource Allocation Step */}
           {activeStep.id === 'resource_allocation' &&
             request.resourceAllocation && (
               <div className="mt-4 rounded-xl border border-amber-200 bg-white p-4 space-y-2.5">
