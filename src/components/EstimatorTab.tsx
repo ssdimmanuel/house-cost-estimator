@@ -15,6 +15,7 @@ import {
   MapPin,
   MessageCircle,
   Package,
+  Scale,
   ShieldCheck,
   Sparkles,
   Wrench,
@@ -39,6 +40,7 @@ import {
   buildEstimateWhatsAppMessage,
   openWhatsAppMessage,
 } from '../utils/whatsapp';
+import { PackageComparisonModal } from './PackageComparisonModal';
 
 interface EstimatorTabProps {
   project: ProjectConfig;
@@ -78,6 +80,7 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
   onInitiateProject,
 }) => {
   const [emiOpen, setEmiOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [loanPercent, setLoanPercent] = useState(80);
   const [tenureYears, setTenureYears] = useState(20);
   const [interestRate, setInterestRate] = useState(8.5);
@@ -465,19 +468,29 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
 
           {/* STEP 2: Quality & Location */}
           <section className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 shadow-xs">
-            <div className="flex items-center gap-3 mb-5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-100 text-teal-800 font-display text-sm font-extrabold">
-                2
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-800 font-display text-sm font-extrabold">
+                  2
+                </div>
+                <div>
+                  <h2 className="font-display text-base font-bold text-stone-900">
+                    Choose your finish quality & city
+                  </h2>
+                  <p className="text-xs text-stone-500">
+                    This sets the quality of tiles, paint, doors, bathrooms &
+                    local labor rates
+                  </p>
+                </div>
               </div>
-              <div>
-                <h2 className="font-display text-base font-bold text-stone-900">
-                  Choose your finish quality & city
-                </h2>
-                <p className="text-xs text-stone-500">
-                  This sets the quality of tiles, paint, doors, bathrooms &
-                  local labor rates
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() => setCompareOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-[#064E3B] hover:bg-emerald-100 transition cursor-pointer"
+              >
+                <Scale className="h-3.5 w-3.5 text-amber-600" />
+                <span>Compare Packages &amp; Brands</span>
+              </button>
             </div>
 
             <div
@@ -1470,6 +1483,20 @@ export const EstimatorTab: React.FC<EstimatorTabProps> = ({
           </div>
         </div>
       </div>
+
+      <PackageComparisonModal
+        isOpen={compareOpen}
+        selectedTier={project.qualityTier}
+        onSelectTier={(tierId) =>
+          onChange((p) => ({
+            ...p,
+            qualityTier: tierId,
+            useCustomRatePerSqFt: false,
+            customRates: {},
+          }))
+        }
+        onClose={() => setCompareOpen(false)}
+      />
     </div>
   );
 };
