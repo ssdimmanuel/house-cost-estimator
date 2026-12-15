@@ -28,6 +28,7 @@ import {
   ProjectRequest,
   ProjectVendor,
   ResourceAllocationData,
+  SiteExpenseRecord,
   StagePhoto,
   VendorEngagementStatus,
 } from './types';
@@ -655,6 +656,41 @@ export const App: React.FC = () => {
     );
   };
 
+  const handleAddSiteExpense = (
+    requestId: string,
+    expense: Omit<SiteExpenseRecord, 'id'>
+  ) => {
+    const newExp: SiteExpenseRecord = {
+      ...expense,
+      id: `exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setRequests((prev) =>
+      prev.map((r) => {
+        if (r.id !== requestId) return r;
+        const updated: ProjectRequest = {
+          ...r,
+          siteExpenses: [newExp, ...(r.siteExpenses ?? [])],
+        };
+        if (isSupabaseConfigured) void upsertProjectToDB(updated);
+        return updated;
+      })
+    );
+  };
+
+  const handleDeleteSiteExpense = (requestId: string, expenseId: string) => {
+    setRequests((prev) =>
+      prev.map((r) => {
+        if (r.id !== requestId) return r;
+        const updated: ProjectRequest = {
+          ...r,
+          siteExpenses: (r.siteExpenses ?? []).filter((e) => e.id !== expenseId),
+        };
+        if (isSupabaseConfigured) void upsertProjectToDB(updated);
+        return updated;
+      })
+    );
+  };
+
   if (!authRole) {
     return (
       <div
@@ -723,6 +759,8 @@ export const App: React.FC = () => {
             onDeleteProjectDocument={handleDeleteProjectDocument}
             onAddStagePhoto={handleAddStagePhoto}
             onDeleteStagePhoto={handleDeleteStagePhoto}
+            onAddSiteExpense={handleAddSiteExpense}
+            onDeleteSiteExpense={handleDeleteSiteExpense}
             onBackToCustomer={() => setMode('customer')}
           />
         ) : (

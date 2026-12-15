@@ -7,9 +7,23 @@ import {
   ProjectRequest,
   ProjectRequestStatus,
   ProjectVendor,
+  SiteExpenseCategory,
+  SiteExpenseRecord,
   StagePhoto,
   StepDateRecord,
 } from '../types';
+
+export const SITE_EXPENSE_CATEGORIES: SiteExpenseCategory[] = [
+  'Cement & Sand',
+  'Steel & TMT',
+  'Bricks & Blocks',
+  'Labor & Mason Payout',
+  'Tiles, Granite & Flooring',
+  'Plumbing & Electrical',
+  'Doors, Windows & Grills',
+  'Paint & Finishing',
+  'Approvals & Misc',
+];
 
 export const PROJECT_DOCUMENT_CATEGORIES: ProjectDocumentCategory[] = [
   'Sale Deed',
@@ -632,8 +646,142 @@ function buildSeedProject(opts: {
           createdDate
         )
       : [];
+  draftRequest.siteExpenses =
+    opts.stepIndex >= 5
+      ? createDefaultSiteExpenses(
+          opts.id,
+          opts.stepIndex,
+          estimateSnapshot.grandTotal,
+          createdDate
+        )
+      : [];
 
   return draftRequest;
+}
+
+export function createDefaultSiteExpenses(
+  projectId: string,
+  currentStepIndex: number,
+  grandTotal: number,
+  createdDate: Date
+): SiteExpenseRecord[] {
+  const isoDay = (offset: number) =>
+    addDays(createdDate, offset).toISOString().slice(0, 10);
+
+  const items: {
+    minStep: number;
+    dayOffset: number;
+    category: SiteExpenseCategory;
+    vendorOrPayee: string;
+    description: string;
+    pctOfGrand: number;
+    paymentMode: SiteExpenseRecord['paymentMode'];
+    billRef: string;
+  }[] = [
+    {
+      minStep: 5,
+      dayOffset: 24,
+      category: 'Approvals & Misc',
+      vendorOrPayee: 'Panchayat & Survey Office',
+      description: 'Plan sanction fee, soil test & temporary EB connection',
+      pctOfGrand: 0.018,
+      paymentMode: 'UPI',
+      billRef: 'CHLN-2026-104',
+    },
+    {
+      minStep: 5,
+      dayOffset: 34,
+      category: 'Cement & Sand',
+      vendorOrPayee: 'Sri Venkateswara Building Supplies',
+      description: '320 bags UltraTech OPC 53 + 2 loads M-Sand (Foundation)',
+      pctOfGrand: 0.052,
+      paymentMode: 'NEFT/RTGS',
+      billRef: 'INV-SVB-4412',
+    },
+    {
+      minStep: 5,
+      dayOffset: 38,
+      category: 'Steel & TMT',
+      vendorOrPayee: 'Deccan TMT & Steel Traders',
+      description: '4.2 Tonnes Tata Tiscon Fe550D TMT bars (Footings & Plinth)',
+      pctOfGrand: 0.068,
+      paymentMode: 'NEFT/RTGS',
+      billRef: 'INV-DEC-8821',
+    },
+    {
+      minStep: 5,
+      dayOffset: 46,
+      category: 'Labor & Mason Payout',
+      vendorOrPayee: 'Ramesh Bar-Bending & Excavation Crew',
+      description: 'Foundation excavation, footing & plinth beam labor bill',
+      pctOfGrand: 0.045,
+      paymentMode: 'UPI',
+      billRef: 'LAB-WK-06',
+    },
+    {
+      minStep: 6,
+      dayOffset: 82,
+      category: 'Steel & TMT',
+      vendorOrPayee: 'Deccan TMT & Steel Traders',
+      description: '5.5 Tonnes Fe550D steel for columns & roof slab casting',
+      pctOfGrand: 0.082,
+      paymentMode: 'NEFT/RTGS',
+      billRef: 'INV-DEC-9104',
+    },
+    {
+      minStep: 6,
+      dayOffset: 92,
+      category: 'Cement & Sand',
+      vendorOrPayee: 'Sri Venkateswara Building Supplies',
+      description: 'RMC concrete + shuttering rental for Ground & 1st roof slab',
+      pctOfGrand: 0.078,
+      paymentMode: 'NEFT/RTGS',
+      billRef: 'INV-SVB-5018',
+    },
+    {
+      minStep: 7,
+      dayOffset: 138,
+      category: 'Bricks & Blocks',
+      vendorOrPayee: 'Namma EcoBlock & Clay Works',
+      description: 'Renacon AAC blocks & plastering river sand supply',
+      pctOfGrand: 0.056,
+      paymentMode: 'NEFT/RTGS',
+      billRef: 'INV-ECO-2219',
+    },
+    {
+      minStep: 7,
+      dayOffset: 152,
+      category: 'Plumbing & Electrical',
+      vendorOrPayee: 'Cauvery Bath & Shakti Electricals',
+      description: 'Concealed CPVC pipes, Finolex FRLS conduits & junction boxes',
+      pctOfGrand: 0.048,
+      paymentMode: 'UPI',
+      billRef: 'INV-MEP-3310',
+    },
+    {
+      minStep: 8,
+      dayOffset: 196,
+      category: 'Tiles, Granite & Flooring',
+      vendorOrPayee: 'Kajaria & Somany Tile Studio',
+      description: 'Vitrified floor tiles, bathroom wall tiles & granite slabs',
+      pctOfGrand: 0.075,
+      paymentMode: 'NEFT/RTGS',
+      billRef: 'INV-KAJ-7741',
+    },
+  ];
+
+  return items
+    .filter((it) => it.minStep <= currentStepIndex)
+    .map((it, idx) => ({
+      id: `${projectId}-exp-${idx + 1}`,
+      date: isoDay(it.dayOffset),
+      category: it.category,
+      vendorOrPayee: it.vendorOrPayee,
+      description: it.description,
+      amount: Math.round((grandTotal * it.pctOfGrand) / 500) * 500,
+      paymentMode: it.paymentMode,
+      billRef: it.billRef,
+    }));
 }
 
 export function createDefaultStagePhotos(

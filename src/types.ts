@@ -205,6 +205,28 @@ export interface StagePhoto {
   uploadedAt: string;
 }
 
+export type SiteExpenseCategory =
+  | 'Cement & Sand'
+  | 'Steel & TMT'
+  | 'Bricks & Blocks'
+  | 'Labor & Mason Payout'
+  | 'Tiles, Granite & Flooring'
+  | 'Plumbing & Electrical'
+  | 'Doors, Windows & Grills'
+  | 'Paint & Finishing'
+  | 'Approvals & Misc';
+
+export interface SiteExpenseRecord {
+  id: string;
+  date: string; // YYYY-MM-DD
+  category: SiteExpenseCategory;
+  vendorOrPayee: string;
+  description: string;
+  amount: number;
+  paymentMode: 'NEFT/RTGS' | 'UPI' | 'Cash' | 'Cheque';
+  billRef?: string;
+}
+
 export interface ProjectRequest {
   id: string;
   referenceCode: string;
@@ -221,6 +243,7 @@ export interface ProjectRequest {
   vendors?: ProjectVendor[];
   documents?: ProjectDocument[];
   stagePhotos?: StagePhoto[];
+  siteExpenses?: SiteExpenseRecord[];
   customer: CustomerDetails;
   projectSnapshot: ProjectConfig;
   estimateSnapshot: CalculationResult;

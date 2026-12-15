@@ -15,6 +15,7 @@ import {
   Database,
   Eye,
   FileSpreadsheet,
+  FileText,
   FolderKanban,
   HardHat,
   IndianRupee,
@@ -42,6 +43,7 @@ import { SiteCamModal } from './SiteCamModal';
 import { BuilderReportsTab } from './BuilderReportsTab';
 import { ProjectDocumentsPanel } from './ProjectDocumentsPanel';
 import { StagePhotoGallery } from './StagePhotoGallery';
+import { ProjectProfitTracker } from './ProjectProfitTracker';
 import {
   fetchArchitectsFromDB,
   fetchSiteEngineersFromDB,
@@ -71,6 +73,7 @@ import {
   ProjectRequest,
   ProjectVendor,
   ResourceAllocationData,
+  SiteExpenseRecord,
   StagePhoto,
   VendorEngagementStatus,
 } from '../types';
@@ -87,6 +90,7 @@ import {
   buildStageUpdateWhatsAppMessage,
   openWhatsAppMessage,
 } from '../utils/whatsapp';
+import { openWelcomeLetterPDF } from '../utils/welcomeLetter';
 
 interface BuilderPortalProps {
   isLoggedIn: boolean;
@@ -130,6 +134,11 @@ interface BuilderPortalProps {
     photo: Omit<StagePhoto, 'id' | 'uploadedAt'>
   ) => void;
   onDeleteStagePhoto: (requestId: string, photoId: string) => void;
+  onAddSiteExpense: (
+    requestId: string,
+    expense: Omit<SiteExpenseRecord, 'id'>
+  ) => void;
+  onDeleteSiteExpense: (requestId: string, expenseId: string) => void;
   onBackToCustomer: () => void;
 }
 
@@ -184,6 +193,8 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
   onDeleteProjectDocument,
   onAddStagePhoto,
   onDeleteStagePhoto,
+  onAddSiteExpense,
+  onDeleteSiteExpense,
   onBackToCustomer,
 }) => {
   const [email, setEmail] = useState('admin@spacedesigners.in');
@@ -2197,6 +2208,17 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                     Payment request sent!
                   </span>
                 )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    openWelcomeLetterPDF(selectedRequest, builderName)
+                  }
+                  title={`Open Welcome Letter PDF for ${selectedRequest.customer.fullName}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-900 shadow-2xs hover:bg-amber-100 transition cursor-pointer"
+                >
+                  <FileText className="h-3.5 w-3.5 text-amber-600" />
+                  Welcome Letter
+                </button>
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
                     selectedRequest.customer.siteAddress || 'India'
@@ -3229,6 +3251,17 @@ export const BuilderPortal: React.FC<BuilderPortalProps> = ({
                     </div>
                   )}
               </div>
+
+              {/* Private Builder-Only Site Expense & Profit Margin Tracker */}
+              <ProjectProfitTracker
+                project={selectedRequest}
+                onAddExpense={(exp) =>
+                  onAddSiteExpense(selectedRequest.id, exp)
+                }
+                onDeleteExpense={(expId) =>
+                  onDeleteSiteExpense(selectedRequest.id, expId)
+                }
+              />
             </div>
           )}
         </div>
